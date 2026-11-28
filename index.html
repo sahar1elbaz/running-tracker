@@ -1296,6 +1296,7 @@
   let PROFILE = null;
   let DEMO_MODE = false;
   let LAST_ROWS = [];
+  let INSIGHTS_OPEN = false;
   let IS_DEMO = false;
 
   if (window.supabase && window.supabase.createClient) {
@@ -2153,7 +2154,7 @@
         (nx.qual ? ' · איכות: ' + nx.qual : '') + ' · ארוכה: ' + nx.long
       : 'זה שבוע המירוץ 🏁';
     return (
-      '<section id="week-banner" class="ds-card overflow-hidden">' +
+      '<div id="week-banner" style="border-top: var(--border-w) solid var(--border-color);">' +
         '<div class="ds-hero-top p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">' +
           '<div class="flex items-baseline gap-3">' +
             '<span class="text-sm font-bold opacity-90">אתה בשבוע</span>' +
@@ -2171,7 +2172,7 @@
           '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + Math.round(dayNo / totalDays * 100) + '%; background: var(--accent);"></div></div>' +
           '<p class="text-xs font-medium" style="color: var(--muted);">הבא בתור: ' + nextTxt + '</p>' +
         '</div>' +
-      '</section>'
+      '</div>'
     );
   }
 
@@ -2274,9 +2275,12 @@
         '<ul class="space-y-2 text-sm font-medium">' + (items.join('') || '<li style="color: var(--muted);">אין מה להציג.</li>') + '</ul>' +
       '</div>';
     return (
-      '<section class="space-y-3">' +
-        '<h2 class="text-lg sm:text-xl font-black">תובנות והנחיות</h2>' +
-        '<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">' +
+      '<section class="ds-card overflow-hidden">' +
+        '<button id="insights-toggle" type="button" aria-expanded="' + INSIGHTS_OPEN + '" class="w-full flex items-center justify-between gap-3 p-4 sm:p-5 cursor-pointer text-right" style="color: var(--ink); background: transparent;">' +
+          '<span class="text-lg sm:text-xl font-black">💡 תובנות והנחיות</span>' +
+          '<span id="insights-chevron" class="font-mono-num text-lg" style="display:inline-block; transition: transform .2s; transform: rotate(' + (INSIGHTS_OPEN ? 180 : 0) + 'deg);">▾</span>' +
+        '</button>' +
+        '<div id="insights-body" class="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 sm:p-5" style="' + (INSIGHTS_OPEN ? '' : 'display:none; ') + 'border-top: var(--border-w) solid var(--border-color);">' +
           col('היום', 'יום ' + HE_DAYS[today.getDay()] + ' ' + fmtDM(today), t) +
           col('מחר', 'יום ' + HE_DAYS[tomorrow.getDay()] + ' ' + fmtDM(tomorrow), m) +
           col('לתוכנית בכלל', 'שבוע ' + curWi, g) +
@@ -2843,7 +2847,8 @@
       demoBanner +
 
       /* HEADER */
-      '<header class="ds-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">' +
+      '<header class="ds-card overflow-hidden">' +
+        '<div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">' +
         '<div class="space-y-2">' +
           '<div class="flex flex-wrap items-center gap-3">' +
             '<h1 class="text-xl sm:text-4xl font-black">מעקב ' + goal.raceName + ' — ' + goal.runnerName +
@@ -2858,10 +2863,11 @@
         '<div class="flex flex-wrap items-center gap-2">' + statusChip +
           '<span class="ds-chip"' + actAttr('race') + '>🏁 ' + daysLabel + '</span>' +
         '</div>' +
+      '</div>' +
+      buildWeekBanner(curWi, curWeekKm) +
       '</header>' +
 
-      /* WEEK BANNER + INSIGHTS */
-      buildWeekBanner(curWi, curWeekKm) +
+      /* INSIGHTS */
       buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows)) +
 
       /* HERO + STATS */
@@ -3043,6 +3049,13 @@
       '</section>';
 
     // ── wire up dynamic controls
+    const insBtn = document.getElementById('insights-toggle');
+    if (insBtn) insBtn.addEventListener('click', () => {
+      INSIGHTS_OPEN = !INSIGHTS_OPEN;
+      document.getElementById('insights-body').style.display = INSIGHTS_OPEN ? '' : 'none';
+      document.getElementById('insights-chevron').style.transform = 'rotate(' + (INSIGHTS_OPEN ? 180 : 0) + 'deg)';
+      insBtn.setAttribute('aria-expanded', INSIGHTS_OPEN);
+    });
     const formulaBtn = document.getElementById('toggle-formula-btn');
     if (formulaBtn) formulaBtn.addEventListener('click', () => {
       document.getElementById('formula-panel').classList.toggle('open');
