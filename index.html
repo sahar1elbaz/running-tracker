@@ -2143,7 +2143,7 @@
 
   function buildWeekBanner(curWi, curWeekKm) {
     const pl = PLAN[curWi];
-    if (!pl) return '';
+    if (!pl) return { strip: '', footer: '' };
     const start = new Date(pl.start + 'T00:00:00'), end = weekEndDate(curWi);
     const totalDays = dayDiff(end, start) + 1;
     const dayNo = Math.min(totalDays, Math.max(1, dayDiff(todayStart(), start) + 1));
@@ -2154,27 +2154,26 @@
       ? 'שבוע ' + nx.week + ' מתחיל ב-' + fmtDM(new Date(nx.start + 'T00:00:00')) +
         (nx.qual ? ' · איכות: ' + nx.qual : '') + ' · ארוכה: ' + nx.long
       : 'זה שבוע המירוץ 🏁';
-    return (
-      '<div id="week-banner" style="border-top: var(--border-w) solid var(--border-color);">' +
-        '<div class="ds-hero-top p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">' +
-          '<div class="flex items-baseline gap-3">' +
-            '<span class="text-sm font-bold opacity-90">אתה בשבוע</span>' +
-            '<span class="font-mono-num text-6xl sm:text-7xl font-bold leading-none">' + curWi + '</span>' +
-            '<span class="text-base font-bold opacity-90">מתוך ' + (PLAN.length - 1) + '</span>' +
+    const strip =
+      '<div id="week-banner" class="mt-5">' +
+        '<div style="height:1px; background: currentColor; opacity: .22;"></div>' +
+        '<div class="pt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">' +
+          '<div class="flex items-baseline gap-2">' +
+            '<span class="text-sm font-bold opacity-90">שבוע</span>' +
+            '<span class="font-mono-num text-4xl font-bold leading-none">' + curWi + '</span>' +
+            '<span class="text-sm font-bold opacity-90">מתוך ' + (PLAN.length - 1) + '</span>' +
+            (tag ? '<span class="ds-chip ds-chip-accent text-xs mr-1">' + tag + '</span>' : '') +
           '</div>' +
-          '<div class="space-y-1.5 sm:text-left">' +
-            (tag ? '<span class="ds-chip ds-chip-accent text-xs">' + tag + '</span>' : '') +
-            '<p class="text-sm font-bold">' + fmtDM(start) + ' עד ' + fmtDM(end) + ' · יום ' + dayNo + ' מתוך ' + totalDays + '</p>' +
-            '<p class="text-xs" style="color: var(--hero-muted);">נפח השבוע: <span class="font-mono-num">' +
-              curWeekKm.toFixed(1) + ' / ' + pl.km + '</span> ק״מ</p>' +
-          '</div>' +
+          '<p class="text-xs sm:text-sm font-bold">' + fmtDM(start) + ' עד ' + fmtDM(end) + ' · יום ' + dayNo + ' מתוך ' + totalDays +
+            ' · <span class="font-mono-num">' + curWeekKm.toFixed(1) + ' / ' + pl.km + '</span> ק״מ</p>' +
         '</div>' +
-        '<div class="p-4 space-y-2">' +
-          '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + Math.round(dayNo / totalDays * 100) + '%; background: var(--accent);"></div></div>' +
-          '<p class="text-xs font-medium" style="color: var(--muted);">הבא בתור: ' + nextTxt + '</p>' +
-        '</div>' +
-      '</div>'
-    );
+      '</div>';
+    const footer =
+      '<div class="px-4 pt-4 space-y-2">' +
+        '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + Math.round(dayNo / totalDays * 100) + '%; background: var(--accent);"></div></div>' +
+        '<p class="text-xs font-medium" style="color: var(--muted);">הבא בתור: ' + nextTxt + '</p>' +
+      '</div>';
+    return { strip: strip, footer: footer };
   }
 
   const WEEK_TEMPLATE = { 0: 'cf', 1: 'quality', 2: 'cf', 3: 'easy', 4: 'cf', 5: 'long', 6: 'rest' };
@@ -2252,7 +2251,7 @@
     if (pl) {
       const wk = weekActualKm(byWeek[curWi] || []);
       const pct = Math.round(wk / pl.km * 100);
-      g.push(li('📏', 'נפח שבוע ' + curWi + ': ' + wk.toFixed(1) + ' מתוך ' + pl.km + ' ק״מ (' + pct + '%)' +
+      g.push(li('📏', 'נפח השבוע: ' + wk.toFixed(1) + ' מתוך ' + pl.km + ' ק״מ (' + pct + '%)' +
         (pct > 115 ? '. מעל התוכנית, אל תוסיף עוד.' : pct < 70 ? '. מתחת לתוכנית.' : '.')));
       const left = [];
       if (!completions.quality && pl.qual) left.push('איכות');
@@ -2284,7 +2283,7 @@
         '<div id="insights-body" class="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 sm:p-5" style="' + (INSIGHTS_OPEN ? '' : 'display:none; ') + 'border-top: var(--border-w) solid var(--border-color);">' +
           col('היום', 'יום ' + HE_DAYS[today.getDay()] + ' ' + fmtDM(today), t) +
           col('מחר', 'יום ' + HE_DAYS[tomorrow.getDay()] + ' ' + fmtDM(tomorrow), m) +
-          col('לתוכנית בכלל', 'שבוע ' + curWi, g) +
+          col('לתוכנית בכלל', 'סיכום', g) +
         '</div>' +
       '</section>'
     );
@@ -2793,6 +2792,7 @@
     // ── next workout
     const next = getNextWorkout(curWi, completions);
     const nextPlan = next ? PLAN[next.week] : null;
+    const weekBlock = buildWeekBanner(curWi, curWeekKm);
     const nextCard = next ? (
       '<div class="lg:col-span-7 ds-card p-5 space-y-5">' +
         '<div class="flex flex-wrap items-start justify-between gap-3">' +
@@ -2872,47 +2872,42 @@
       /* HEADER */
       '<header class="ds-card overflow-hidden">' +
         '<div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">' +
-        '<div class="space-y-2">' +
-          '<div class="flex flex-wrap items-center gap-3">' +
-            '<h1 class="text-xl sm:text-4xl font-black">מעקב ' + goal.raceName + ' — ' + goal.runnerName +
-              '<span class="terminal-cursor"></span></h1>' +
-            '<span class="ds-chip ds-chip-accent text-xs">VDot ' + VDOT_MIN + ' → ' + VDOT_MAX + '</span>' +
-          '</div>' +
-          '<p class="text-xs sm:text-sm font-medium" style="color: var(--muted);">' +
-            'שבוע ' + curWi + ' מתוך 15 · ' + (lastRow ? '<span class="link-date"' + actAttr(rowAct(lastRow)) + '>אימון אחרון: ' + formatTs(lastRow.ts) + '</span>' : 'אין נתונים') +
-            ' · ' + goal.raceName + ' · ' + raceDateIL + ' (' + distDisplay + ' ק״מ)' +
-          '</p>' +
-        '</div>' +
-        '<div class="flex flex-wrap items-center gap-2">' + statusChip +
-          '<span class="ds-chip"' + actAttr('race') + '>🏁 ' + daysLabel + '</span>' +
-        '</div>' +
-      '</div>' +
-      buildWeekBanner(curWi, curWeekKm) +
-      '</header>' +
-
-      /* INSIGHTS */
-      buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows)) +
-
-      /* HERO + STATS */
-      '<section class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
-        '<div class="lg:col-span-5 ds-card overflow-hidden flex flex-col justify-between">' +
-          '<div class="ds-hero-top p-5 sm:p-6">' +
-            '<div class="flex items-start justify-between gap-2 flex-wrap">' +
-              '<div class="min-w-0">' +
-                '<p class="text-sm font-bold opacity-90">סיכוי להגיע ליעד</p>' +
-                '<p class="text-xs mt-0.5" style="color: var(--hero-muted);">עמידה בנפח · מגמת ריצות קלות · VDot</p>' +
-              '</div>' + forecastChip +
+          '<div class="space-y-2">' +
+            '<div class="flex flex-wrap items-center gap-3">' +
+              '<h1 class="text-xl sm:text-4xl font-black">מעקב ' + goal.raceName + ' — ' + goal.runnerName +
+                '<span class="terminal-cursor"></span></h1>' +
+              '<span class="ds-chip ds-chip-accent text-xs">VDot ' + VDOT_MIN + ' → ' + VDOT_MAX + '</span>' +
             '</div>' +
-            '<div class="mt-5 flex items-baseline gap-3">' +
-              '<span class="font-mono-num text-6xl sm:text-7xl font-bold leading-none">' + s.score + '%</span>' +
-              '<span class="text-sm font-bold opacity-90">ליעד <span class="font-mono-num">' + targetTimeStr + '</span></span>' +
-            '</div>' +
+            '<p class="text-xs sm:text-sm font-medium" style="color: var(--muted);">' +
+              (lastRow ? '<span class="link-date"' + actAttr(rowAct(lastRow)) + '>אימון אחרון: ' + formatTs(lastRow.ts) + '</span>' : 'אין נתונים') +
+              ' · ' + goal.raceName + ' · ' + raceDateIL + ' (' + distDisplay + ' ק״מ)' +
+            '</p>' +
           '</div>' +
-          '<div class="p-4 flex items-center justify-between gap-3">' +
-            '<span class="text-xs font-medium" style="color: var(--muted);">חישוב משוקלל בזמן אמת</span>' +
-            '<button id="toggle-formula-btn" class="ds-btn px-3.5 py-1.5 text-xs">ℹ️ פירוט הנוסחה</button>' +
+          '<div class="flex flex-wrap items-center gap-2">' + statusChip +
+            '<span class="ds-chip"' + actAttr('race') + '>🏁 ' + daysLabel + '</span>' +
           '</div>' +
-          '<div id="formula-panel" class="formula-panel p-4 space-y-4">' +
+        '</div>' +
+
+        /* HERO: סיכוי להגיע ליעד + השבוע, בכרטיס אחד */
+        '<div class="ds-hero-top p-5 sm:p-6" style="border-top: var(--border-w) solid var(--border-color);">' +
+          '<div class="flex items-start justify-between gap-2 flex-wrap">' +
+            '<div class="min-w-0">' +
+              '<p class="text-base sm:text-lg font-black">סיכוי להגיע ליעד</p>' +
+              '<p class="text-xs mt-0.5" style="color: var(--hero-muted);">עמידה בנפח · מגמת ריצות קלות · VDot</p>' +
+            '</div>' + forecastChip +
+          '</div>' +
+          '<div class="mt-4 flex items-baseline gap-3">' +
+            '<span class="font-mono-num text-7xl sm:text-8xl font-bold leading-none">' + s.score + '%</span>' +
+            '<span class="text-sm font-bold opacity-90">ליעד <span class="font-mono-num">' + targetTimeStr + '</span></span>' +
+          '</div>' +
+          weekBlock.strip +
+        '</div>' +
+        weekBlock.footer +
+        '<div class="p-4 flex items-center justify-between gap-3">' +
+          '<span class="text-xs font-medium" style="color: var(--muted);">חישוב משוקלל בזמן אמת</span>' +
+          '<button id="toggle-formula-btn" class="ds-btn px-3.5 py-1.5 text-xs">ℹ️ פירוט הנוסחה</button>' +
+        '</div>' +
+        '<div id="formula-panel" class="formula-panel p-4 space-y-4">' +
             '<div class="space-y-1.5">' +
               '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>עמידה בנפח (40%)</span>' +
                 '<span class="font-mono-num">' + s.volumeAdherence + '%</span></div>' +
@@ -2935,9 +2930,14 @@
               '0.4×' + s.volumeAdherence + ' + 0.35×' + s.easyTrend + ' + 0.25×' + s.testScore + ' = ' + s.score + '%' +
             '</div>' +
           '</div>' +
-        '</div>' +
+      '</header>' +
 
-        '<div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-4">' +
+      /* INSIGHTS */
+      buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows)) +
+
+      /* STATS */
+      '<section class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
+        '<div class="lg:col-span-12 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">' +
           '<div class="ds-card ds-card-hover p-4 flex flex-col justify-between"' + actAttr('race') + '>' +
             '<span class="text-xs font-bold" style="color: var(--muted);">יעד</span>' +
             '<div class="mt-2 font-mono-num text-2xl sm:text-3xl font-bold">' + targetTimeStr + '</div>' +
@@ -2962,7 +2962,7 @@
           '</div>' +
           '<div class="ds-card ds-card-hover p-4 flex flex-col justify-between"' + actAttr('week:' + curWi) + '>' +
             '<div class="flex items-center justify-between">' +
-              '<span class="text-xs font-bold" style="color: var(--muted);">עמידה בשבוע ' + curWi + '</span>' +
+              '<span class="text-xs font-bold" style="color: var(--muted);">עמידה בנפח השבועי</span>' +
               '<span class="font-mono-num text-sm font-bold">' + weekAdherence + '%</span>' +
             '</div>' +
             '<div class="ds-progress-track my-2.5"><div class="ds-progress-fill" style="width: ' + weekAdherence + '%; background: var(--success);"></div></div>' +
@@ -2991,7 +2991,7 @@
       '<section class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
         '<div class="lg:col-span-5 ds-card p-5 flex flex-col justify-between space-y-5">' +
           '<div class="space-y-4">' +
-            '<h2 class="text-lg sm:text-xl font-black">פעילות אחרונה ומצב שבוע ' + curWi + '</h2>' +
+            '<h2 class="text-lg sm:text-xl font-black">פעילות אחרונה ומצב השבוע</h2>' +
             (lastRow ?
               '<div class="ds-subbox p-4 space-y-2"' + actAttr(rowAct(lastRow)) + '>' +
                 '<div class="flex items-center justify-between gap-2">' +
@@ -3010,7 +3010,7 @@
               : '<div class="ds-subbox p-4 text-sm" style="color: var(--muted);">אין עדיין פעילויות.</div>') +
           '</div>' +
           '<div class="space-y-2.5">' +
-            '<p class="text-xs font-bold uppercase" style="color: var(--muted);">מצב שבוע ' + curWi + '</p>' +
+            '<p class="text-xs font-bold uppercase" style="color: var(--muted);">מצב השבוע</p>' +
             '<div class="flex flex-wrap gap-2">' + weekChips + '</div>' +
           '</div>' +
         '</div>' +
