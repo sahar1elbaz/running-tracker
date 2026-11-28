@@ -2031,6 +2031,260 @@
       '</svg>';
   }
 
+  /* ========================================================================
+     10b. RHR DAILY SERIES, WEEK BANNER, INSIGHTS  (client-side only)
+     ======================================================================== */
+  const DAY_MS = 86400000;
+  const RHR_WINDOW_DAYS = 28;
+  const RHR_ALERT_AVG7 = 57.5;   // לפי ספי ההתראה של הסוכן (half-marathon-agent-handoff §7)
+
+  function dayStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+  function dayDiff(a, b) { return Math.round((dayStart(a) - dayStart(b)) / DAY_MS); }
+  function fmtDM(d) { return d.getDate() + '.' + (d.getMonth() + 1); }
+
+  // נקודה אחת ליום (RHR הוא ערך יומי), 28 הימים האחרונים, עם ממוצע נע של 7 ימים
+  function rhrDailyPoints(rows) {
+    const today = todayStart();
+    const byDay = {};
+    rows.filter(r => r.rhr).sort((a, b) => new Date(a.ts) - new Date(b.ts)).forEach(r => {
+      const ds = dayStart(r.ts);
+      const off = dayDiff(ds, today) + RHR_WINDOW_DAYS - 1;
+      if (off < 0 || off > RHR_WINDOW_DAYS - 1) return;
+      byDay[off] = { off: off, date: ds, val: r.rhr, act: 'row:' + rows.indexOf(r) };
+    });
+    const pts = Object.keys(byDay).map(Number).sort((a, b) => a - b).map(k => byDay[k]);
+    pts.forEach(p => {
+      const win = pts.filter(q => q.off <= p.off && q.off > p.off - 7);
+      p.avg7 = +(win.reduce((s, q) => s + q.val, 0) / win.length).toFixed(1);
+    });
+    return pts;
+  }
+
+  function rhrStatus(pts) {
+    if (!pts.length) return null;
+    const last = pts[pts.length - 1];
+    const stale = dayDiff(todayStart(), last.date) > 3;
+    const last3 = pts.slice(-3);
+    const high = last.val >= 61 || last.avg7 >= RHR_ALERT_AVG7 || (last3.length === 3 && last3.every(p => p.val >= 58));
+    const warn = !high && last.avg7 >= 55.5;
+    return { latest: last.val, avg7: last.avg7, level: high ? 'high' : warn ? 'warn' : 'ok', stale: stale };
+  }
+
+  function renderRhrChart(pts) {
+    const container = document.getElementById('chart-rhr');
+    if (!container) return;
+    if (!pts.length) { emptyChart(container, 'אין נתוני דופק מנוחה ב-28 הימים האחרונים'); return; }
+    const p = getChartPalette();
+    const D = chartDims(container), W = D.W, H = D.H;
+    const pad = { top: 16, right: 18, bottom: 32, left: 42 };
+    const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+
+    const vals = pts.map(q => q.val);
+    const yMin = Math.floor(Math.min(50, Math.min.apply(null, vals) - 2) / 5) * 5;
+    const yMax = Math.ceil(Math.max(64, Math.max.apply(null, vals) + 2) / 5) * 5;
+    const xInset = 12, span = RHR_WINDOW_DAYS - 1;
+    const getX = off => pad.left + xInset + (off / span) * (plotW - xInset * 2);
+    const getY = v => pad.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+    let gridHtml = '';
+    for (let v = yMin; v <= yMax; v += 5) {
+      const y = getY(v);
+      gridHtml += '<line x1="' + pad.left + '" y1="' + y + '" x2="' + (W - pad.right) + '" y2="' + y +
+        '" stroke="' + p.grid + '" stroke-width="1" stroke-dasharray="4 4" />' +
+        '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="' + p.muted +
+        '" font-family="Space Mono" font-size="10.5">' + v + '</text>';
+    }
+
+    const today = todayStart();
+    let xLabels = '';
+    [0, 7, 14, 21].forEach(back => {
+      const off = span - back, d = new Date(today.getTime() - back * DAY_MS);
+      xLabels += '<text x="' + getX(off) + '" y="' + (H - 8) + '" text-anchor="middle" fill="' + p.muted +
+        '" font-family="Space Mono" font-size="10">' + fmtDM(d) + '</text>';
+    });
+
+    const thY = getY(RHR_ALERT_AVG7);
+    const thresholdHtml =
+      '<line x1="' + pad.left + '" y1="' + thY + '" x2="' + (W - pad.right) + '" y2="' + thY +
+        '" stroke="' + p.c4 + '" stroke-width="1.5" stroke-dasharray="6 4" />' +
+      '<text x="' + (W - pad.right) + '" y="' + (thY - 4) + '" text-anchor="end" fill="' + p.c4 +
+        '" font-family="Space Mono" font-size="10">' + RHR_ALERT_AVG7 + '</text>';
+
+    const rawPath = pts.map((q, i) => (i ? 'L' : 'M') + ' ' + getX(q.off) + ' ' + getY(q.val)).join(' ');
+    const avgPath = pts.map((q, i) => (i ? 'L' : 'M') + ' ' + getX(q.off) + ' ' + getY(q.avg7)).join(' ');
+
+    const dots = pts.map(q => {
+      const hot = q.val >= 60;
+      const tip = fmtDM(q.date) + ': ' + q.val + ' פעימות/דק׳ · ממוצע 7 ימים ' + q.avg7;
+      return '<circle class="svg-hit" cx="' + getX(q.off) + '" cy="' + getY(q.val) + '" r="14" data-tip="' + tip + '"' +
+        (q.act ? ' data-act="' + q.act + '" tabindex="0" role="button"' : '') + ' />' +
+        '<circle class="svg-point" cx="' + getX(q.off) + '" cy="' + getY(q.val) + '" r="4.2" fill="' + (hot ? p.trend : p.c2) +
+        '" stroke="' + p.ink + '" stroke-width="1.5" />';
+    }).join('');
+
+    container.innerHTML =
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto overflow-visible" dir="ltr">' +
+        gridHtml + thresholdHtml +
+        '<line x1="' + pad.left + '" y1="' + (pad.top + plotH) + '" x2="' + (W - pad.right) + '" y2="' + (pad.top + plotH) +
+          '" stroke="' + p.axis + '" stroke-width="1.5" />' +
+        '<path d="' + rawPath + '" fill="none" stroke="' + p.c2 + '" stroke-opacity="0.45" stroke-width="1.5" stroke-linejoin="round" />' +
+        '<path d="' + avgPath + '" fill="none" stroke="' + p.c1 + '" stroke-width="' + p.strokeW + '" stroke-linejoin="round" stroke-linecap="round" />' +
+        xLabels + dots +
+      '</svg>';
+  }
+
+  function weekEndDate(wi) {
+    const next = PLAN[wi + 1];
+    const start = new Date(PLAN[wi].start + 'T00:00:00');
+    return next ? new Date(new Date(next.start + 'T00:00:00').getTime() - DAY_MS) : new Date(start.getTime() + 6 * DAY_MS);
+  }
+
+  function buildWeekBanner(curWi, curWeekKm) {
+    const pl = PLAN[curWi];
+    if (!pl) return '';
+    const start = new Date(pl.start + 'T00:00:00'), end = weekEndDate(curWi);
+    const totalDays = dayDiff(end, start) + 1;
+    const dayNo = Math.min(totalDays, Math.max(1, dayDiff(todayStart(), start) + 1));
+    const parts = pl.label.split('–');
+    const tag = parts[1] ? parts[1].trim() : '';
+    const nx = PLAN[curWi + 1];
+    const nextTxt = nx
+      ? 'שבוע ' + nx.week + ' מתחיל ב-' + fmtDM(new Date(nx.start + 'T00:00:00')) +
+        (nx.qual ? ' · איכות: ' + nx.qual : '') + ' · ארוכה: ' + nx.long
+      : 'זה שבוע המירוץ 🏁';
+    return (
+      '<section id="week-banner" class="ds-card overflow-hidden">' +
+        '<div class="ds-hero-top p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">' +
+          '<div class="flex items-baseline gap-3">' +
+            '<span class="text-sm font-bold opacity-90">אתה בשבוע</span>' +
+            '<span class="font-mono-num text-6xl sm:text-7xl font-bold leading-none">' + curWi + '</span>' +
+            '<span class="text-base font-bold opacity-90">מתוך ' + (PLAN.length - 1) + '</span>' +
+          '</div>' +
+          '<div class="space-y-1.5 sm:text-left">' +
+            (tag ? '<span class="ds-chip ds-chip-accent text-xs">' + tag + '</span>' : '') +
+            '<p class="text-sm font-bold">' + fmtDM(start) + ' עד ' + fmtDM(end) + ' · יום ' + dayNo + ' מתוך ' + totalDays + '</p>' +
+            '<p class="text-xs" style="color: var(--hero-muted);">נפח השבוע: <span class="font-mono-num">' +
+              curWeekKm.toFixed(1) + ' / ' + pl.km + '</span> ק״מ</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="p-4 space-y-2">' +
+          '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + Math.round(dayNo / totalDays * 100) + '%; background: var(--accent);"></div></div>' +
+          '<p class="text-xs font-medium" style="color: var(--muted);">הבא בתור: ' + nextTxt + '</p>' +
+        '</div>' +
+      '</section>'
+    );
+  }
+
+  const WEEK_TEMPLATE = { 0: 'cf', 1: 'quality', 2: 'cf', 3: 'easy', 4: 'cf', 5: 'long', 6: 'rest' };
+  const KIND_LABEL = { cf: 'קרוספיט', quality: 'ריצת איכות', easy: 'ריצה קלה', long: 'ריצה ארוכה', rest: 'מנוחה' };
+
+  function plannedFor(date) {
+    const wi = getWeekOf(date);
+    if (wi < 0) return null;
+    const pl = PLAN[wi], kind = WEEK_TEMPLATE[date.getDay()];
+    let desc = '';
+    if (kind === 'quality') desc = pl.qual || 'אין ריצת איכות בשבוע זה';
+    else if (kind === 'easy') desc = pl.easy;
+    else if (kind === 'long') desc = pl.long;
+    else if (kind === 'cf') desc = 'לפי המסלול הרגיל (' + pl.cf + ' אימונים בשבוע)';
+    else desc = 'מנוחה, או ריצה קלה אופציונלית';
+    return { wi: wi, kind: kind, label: KIND_LABEL[kind], desc: desc };
+  }
+
+  function buildInsights(rows, byWeek, curWi, completions, s, rhrPts) {
+    const today = todayStart();
+    const tomorrow = new Date(today.getTime() + DAY_MS);
+    const dayAfter = new Date(today.getTime() + 2 * DAY_MS);
+    const pl = PLAN[curWi];
+    const st = rhrStatus(rhrPts);
+    const li = (icon, txt) => '<li class="flex gap-2 items-start"><span>' + icon + '</span><span>' + txt + '</span></li>';
+    const todayRows = rows.filter(r => dayDiff(r.ts, today) === 0).sort((a, b) => new Date(a.ts) - new Date(b.ts));
+    const todayPlan = plannedFor(today), tomPlan = plannedFor(tomorrow);
+    const ranKm = todayRows.reduce((sum, r) => sum + (r.type !== 'crossfit' && r.distance_km ? r.distance_km : 0), 0);
+    const rhrLevelTxt = !st ? '' :
+      st.level === 'high' ? '🔴 דופק המנוחה גבוה (' + st.latest + ', ממוצע 7 ימים ' + st.avg7 + ')' :
+      st.level === 'warn' ? '🟡 דופק המנוחה מעט מעל הרגיל (ממוצע 7 ימים ' + st.avg7 + ')' :
+      '🟢 דופק המנוחה תקין (ממוצע 7 ימים ' + st.avg7 + ')';
+
+    // ── היום
+    const t = [];
+    if (todayRows.length) {
+      todayRows.forEach(r => {
+        t.push(li('✅', 'בוצע: ' + typeLabel(r.type) +
+          (r.distance_km ? ' ' + r.distance_km.toFixed(1) + ' ק״מ' : '') +
+          (r.pace_avg ? ' בקצב ' + r.pace_avg : '') + (r.avg_hr ? ' · דופק ' + r.avg_hr : '')));
+        if (r.type === 'running_long' && pl) {
+          const m = pl.long.match(/(\d+) ק[״"]מ/);
+          if (m) {
+            const planned = +m[1];
+            if (r.distance_km >= planned * 1.15) t.push(li('⚠️', 'ארוכה ב-' + (r.distance_km - planned).toFixed(1) + ' ק״מ מהתוכנית (' + planned + '). עבודה טובה, אבל תן לרגליים להתאושש ואל תפצה על זה בהמשך השבוע.'));
+            else if (r.distance_km >= planned * 0.9) t.push(li('👍', 'בדיוק לפי התוכנית (' + planned + ' ק״מ).'));
+            else t.push(li('ℹ️', 'קצרה מהתוכנית (' + planned + ' ק״מ). לא חייבים להשלים.'));
+          }
+        }
+      });
+    } else if (todayPlan) {
+      t.push(li('📋', 'מתוכנן להיום: <b>' + todayPlan.label + '</b> — ' + todayPlan.desc));
+    }
+    if (todayPlan && todayPlan.kind === 'rest' && !todayRows.length) t.push(li('😴', 'שבת היא יום מנוחה. שתייה, שינה ומתיחות קלות.'));
+    if (rhrLevelTxt) t.push(li('', rhrLevelTxt + (st.stale ? ' · המדידה האחרונה ישנה' : '')));
+
+    // ── מחר
+    const m = [];
+    if (tomPlan) {
+      m.push(li('📋', '<b>' + tomPlan.label + '</b> — ' + tomPlan.desc));
+      if (tomPlan.kind === 'cf' && ranKm >= 10) m.push(li('🦵', 'אחרי ' + ranKm.toFixed(0) + ' ק״מ היום: קרוספיט בעצימות נמוכה לרגליים, בלי קפיצות ובלי סקוואט כבד.'));
+      if (tomPlan.kind === 'quality') m.push(li('💡', 'חימום מלא של 15 דקות, שתייה של 500 מ״ל לפחות.'));
+      if (tomPlan.kind === 'long') m.push(li('💡', 'שמור על דופק מתחת ל-145 ועל קצב קל.'));
+      if (st && st.level === 'high' && (tomPlan.kind === 'quality' || tomPlan.kind === 'long'))
+        m.push(li('🔴', 'בגלל דופק המנוחה הגבוה: אם תתעורר עייף, החלף לריצה קלה או נוח.'));
+    }
+    const wiTom = getWeekOf(tomorrow), wiAfter = getWeekOf(dayAfter);
+    if (wiAfter > wiTom || (wiTom > curWi)) {
+      const nw = PLAN[Math.max(wiTom, wiAfter)];
+      m.push(li('🗓️', 'מחרתיים (יום ' + HE_DAYS[dayAfter.getDay()] + ') מתחיל שבוע ' + nw.week + (nw.qual ? ': ' + nw.qual : '') + '.'));
+    }
+
+    // ── לתוכנית בכלל
+    const g = [];
+    if (pl) {
+      const wk = weekActualKm(byWeek[curWi] || []);
+      const pct = Math.round(wk / pl.km * 100);
+      g.push(li('📏', 'נפח שבוע ' + curWi + ': ' + wk.toFixed(1) + ' מתוך ' + pl.km + ' ק״מ (' + pct + '%)' +
+        (pct > 115 ? '. מעל התוכנית, אל תוסיף עוד.' : pct < 70 ? '. מתחת לתוכנית.' : '.')));
+      const left = [];
+      if (!completions.quality && pl.qual) left.push('איכות');
+      if (!completions.easy) left.push('קלה');
+      if (!completions.long) left.push('ארוכה');
+      g.push(li(left.length ? '⏳' : '🎉', left.length ? 'נשארו השבוע: ריצה ' + left.join(', ') + '.' : 'כל ריצות השבוע בוצעו.'));
+    }
+    g.push(li('📈', 'נפח מצטבר מתחילת התוכנית: ' + s.totalActual + ' מתוך ' + s.totalPlanned + ' ק״מ (' + s.volumeAdherence + '%).'));
+    const ms = PLAN.find(w => w.week > curWi && /מבחן/.test((w.qual || '') + ' ' + (w.long || '')));
+    if (ms) {
+      const dd = dayDiff(new Date(ms.start + 'T00:00:00'), today);
+      g.push(li('🎯', 'המבחן הקרוב: ' + (/מבחן/.test(ms.qual || '') ? ms.qual : ms.long) + ' בשבוע ' + ms.week + ' (עוד ' + dd + ' ימים).'));
+    }
+    const nxt = PLAN[curWi + 1];
+    if (nxt) { const nt = nxt.label.split('–').slice(1).join('').trim(); g.push(li('➡️', 'שבוע ' + nxt.week + (nt ? ' (' + nt + ')' : '') + ': ' + nxt.km + ' ק״מ מתוכננים.')); }
+
+    const col = (title, sub, items) =>
+      '<div class="ds-subbox p-4 space-y-2.5">' +
+        '<div class="flex items-center justify-between gap-2"><h3 class="text-base font-extrabold">' + title + '</h3>' +
+        '<span class="ds-chip font-mono-num text-xs">' + sub + '</span></div>' +
+        '<ul class="space-y-2 text-sm font-medium">' + (items.join('') || '<li style="color: var(--muted);">אין מה להציג.</li>') + '</ul>' +
+      '</div>';
+    return (
+      '<section class="space-y-3">' +
+        '<h2 class="text-lg sm:text-xl font-black">תובנות והנחיות</h2>' +
+        '<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">' +
+          col('היום', 'יום ' + HE_DAYS[today.getDay()] + ' ' + fmtDM(today), t) +
+          col('מחר', 'יום ' + HE_DAYS[tomorrow.getDay()] + ' ' + fmtDM(tomorrow), m) +
+          col('לתוכנית בכלל', 'שבוע ' + curWi, g) +
+        '</div>' +
+      '</section>'
+    );
+  }
+
   function renderVolumeBarChart(data) {
     const container = document.getElementById('chart-volume');
     if (!container) return;
@@ -2166,7 +2420,7 @@
   function redrawCharts() {
     if (!document.getElementById('chart-rhr')) return;
     const p = getChartPalette();
-    renderLineAreaChart('chart-rhr', CHART_DATA.rhr, p.c2, 'פעימות/דק׳', 0);
+    renderRhrChart(CHART_DATA.rhr);
     renderLineAreaChart('chart-vo2', CHART_DATA.vo2, p.c4, 'VO2max', 1);
     renderVolumeBarChart(CHART_DATA.volume);
     renderEasyScatterChart(CHART_DATA.easy);
@@ -2539,13 +2793,7 @@
     ) : '';
 
     // ── chart data
-    const rhrSeen = {};
-    CHART_DATA.rhr = rows.filter(r => r.rhr).sort((a, b) => new Date(a.ts) - new Date(b.ts))
-      .reduce((acc, r) => {
-        const lbl = shortDate(r.ts);
-        if (!rhrSeen[lbl]) { rhrSeen[lbl] = true; acc.push({ label: lbl, val: r.rhr, act: rowAct(r) }); }
-        return acc;
-      }, []).slice(-14);
+    CHART_DATA.rhr = rhrDailyPoints(rows);
 
     CHART_DATA.vo2 = Object.keys(byWeek).sort((a, b) => +a - +b).map(wi => {
       const wRows = byWeek[wi].filter(r => r.vo2max);
@@ -2611,6 +2859,10 @@
           '<span class="ds-chip"' + actAttr('race') + '>🏁 ' + daysLabel + '</span>' +
         '</div>' +
       '</header>' +
+
+      /* WEEK BANNER + INSIGHTS */
+      buildWeekBanner(curWi, curWeekKm) +
+      buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows)) +
 
       /* HERO + STATS */
       '<section class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
@@ -2743,8 +2995,9 @@
           '<div class="ds-card p-5 space-y-3">' +
             '<div class="flex items-center justify-between gap-2">' +
               '<h3 class="text-base sm:text-lg font-extrabold">דופק מנוחה — RHR</h3>' +
-              '<span class="ds-chip ds-chip-success text-xs">14 מדידות אחרונות</span>' +
+              '<span class="ds-chip ds-chip-success text-xs">28 ימים אחרונים</span>' +
             '</div><div id="chart-rhr" class="w-full"></div>' +
+            '<p class="text-xs font-medium" style="color: var(--muted);">● יומי · קו כחול: ממוצע 7 ימים · קו מקווקו: סף התראה ' + RHR_ALERT_AVG7 + ' · נקודה אדומה: 60 ומעלה. יש מדידה רק בימי אימון.</p>' +
           '</div>' +
           '<div class="ds-card p-5 space-y-3">' +
             '<div class="flex items-center justify-between gap-2">' +
