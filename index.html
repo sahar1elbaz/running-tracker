@@ -2037,6 +2037,7 @@
      ======================================================================== */
   const DAY_MS = 86400000;
   const RHR_WINDOW_DAYS = 28;
+  const EASY_MIN_KM = 4, EASY_HR_MIN = 135, EASY_HR_MAX = 150, EASY_WINDOW_DAYS = 180;
   const RHR_ALERT_AVG7 = 57.5;   // לפי ספי ההתראה של הסוכן (half-marathon-agent-handoff §7)
 
   function dayStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
@@ -2346,57 +2347,78 @@
   function renderEasyScatterChart(data) {
     const container = document.getElementById('chart-easy');
     if (!container) return;
-    if (data.length < 2) { emptyChart(container, 'אין מספיק ריצות קלות עדיין'); return; }
+    if (data.length < 2) { emptyChart(container, 'אין מספיק ריצות קלות (4 ק״מ ומעלה, דופק ' + EASY_HR_MIN + ' עד ' + EASY_HR_MAX + ')'); return; }
 
     const p = getChartPalette();
     const D = chartDims(container), W = D.W, H = D.H;
-    const pad = { top: 18, right: 18, bottom: 32, left: 48 };
+    const pad = { top: 22, right: 18, bottom: 32, left: 48 };
     const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
 
     const paces = data.map(d => d.paceSec);
-    const yMin = Math.floor((Math.min.apply(null, paces) - 10) / 10) * 10;
-    const yMax = Math.ceil((Math.max.apply(null, paces) + 10) / 10) * 10;
+    const rawRange = Math.max.apply(null, paces) - Math.min.apply(null, paces);
+    const yStep = rawRange > 150 ? 60 : 30;
+    const yMin = Math.floor((Math.min.apply(null, paces) - 10) / yStep) * yStep;
+    const yMax = Math.ceil((Math.max.apply(null, paces) + 10) / yStep) * yStep;
 
-    const xStep = (plotW - 24) / (data.length - 1);
-    const getX = i => pad.left + 12 + i * xStep;
+    const today = todayStart();
+    const t0 = data[0].date.getTime(), t1 = Math.max(today.getTime(), data[data.length - 1].date.getTime());
+    const spanT = Math.max(1, t1 - t0), xInset = 12;
+    const getX = t => pad.left + xInset + ((t - t0) / spanT) * (plotW - xInset * 2);
     const getY = sec => pad.top + plotH - ((sec - yMin) / (yMax - yMin)) * plotH;
 
-    const n = data.length;
-    let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
-    data.forEach((d, i) => { sumX += i; sumY += d.paceSec; sumXY += i * d.paceSec; sumXX += i * i; });
-    const slope = (n * sumXY - sumX * sumY) / Math.max(0.0001, n * sumXX - sumX * sumX);
-    const intercept = (sumY - slope * sumX) / n;
+    // מגמה: רק מריצות התוכנית (מ-11.11), ורק כשיש לפחות 3
+    const inPlan = data.filter(d => !d.pre);
+    let trendHtml = '';
+    if (inPlan.length >= 3) {
+      const xs = inPlan.map(d => (d.date.getTime() - inPlan[0].date.getTime()) / DAY_MS), ys = inPlan.map(d => d.paceSec);
+      const n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+      const den = xs.reduce((a, x) => a + (x - mx) * (x - mx), 0);
+      if (den > 0) {
+        const slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / den, icpt = my - slope * mx;
+        const xa = xs[0], xb = xs[n - 1];
+        trendHtml = '<line x1="' + getX(inPlan[0].date.getTime()) + '" y1="' + getY(icpt + slope * xa) + '" x2="' + getX(inPlan[n - 1].date.getTime()) +
+          '" y2="' + getY(icpt + slope * xb) + '" stroke="' + p.trend + '" stroke-width="2.5" stroke-dasharray="6 4" />';
+      }
+    }
 
     let gridHtml = '';
-    for (let i = 0; i <= 4; i++) {
-      const sec = yMin + ((yMax - yMin) / 4) * i;
+    for (let sec = yMin; sec <= yMax; sec += yStep) {
       const y = getY(sec);
       gridHtml += '<line x1="' + pad.left + '" y1="' + y + '" x2="' + (W - pad.right) + '" y2="' + y +
-        '" stroke="' + p.grid + '" stroke-width="1" stroke-dasharray="4 4" />';
-      gridHtml += '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="' + p.muted +
+        '" stroke="' + p.grid + '" stroke-width="1" stroke-dasharray="4 4" />' +
+        '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="' + p.muted +
         '" font-family="Space Mono" font-size="10">' + formatPace(sec) + '</text>';
     }
 
-    let dotsHtml = '', xLabelsHtml = '';
-    data.forEach((d, i) => {
-      const x = getX(i), y = getY(d.paceSec);
-      const fill = d.hr <= 143 ? p.c2 : d.hr <= 146 ? p.c4 : p.trend;
-      dotsHtml += '<circle class="svg-hit" cx="' + x + '" cy="' + y + '" r="15" data-tip="' + d.label + ' · קצב ' + formatPace(d.paceSec) +
-        ' · דופק ' + d.hr + '"' + (d.act ? ' data-act="' + d.act + '" tabindex="0" role="button"' : '') + ' />' +
-        '<circle class="svg-point" cx="' + x + '" cy="' + y + '" r="5.5" fill="' + fill +
-        '" stroke="' + p.ink + '" stroke-width="1.8" />';
-      const lblStep = labelStep(n, plotW);
-      if ((i % lblStep === 0 && n - 1 - i >= Math.ceil(lblStep / 2)) || i === n - 1) {
-        xLabelsHtml += '<text x="' + x + '" y="' + (H - 8) + '" text-anchor="middle" fill="' + p.muted +
-          '" font-family="Space Mono" font-size="10">' + d.label + '</text>';
-      }
+    // קו „תחילת התוכנית”
+    const planT = new Date(PLAN[0].start + 'T00:00:00').getTime();
+    let planLine = '';
+    if (planT > t0 && planT < t1) {
+      const px = getX(planT);
+      planLine = '<line x1="' + px + '" y1="' + pad.top + '" x2="' + px + '" y2="' + (pad.top + plotH) + '" stroke="' + p.axis + '" stroke-width="1.2" stroke-dasharray="2 4" />' +
+        '<text x="' + px + '" y="' + (pad.top - 8) + '" text-anchor="middle" fill="' + p.muted + '" font-size="10">התוכנית</text>';
+    }
+
+    // תוויות ציר X: תחילה, אמצע וסוף לפי תאריך
+    let xLabelsHtml = '';
+    [0, 0.5, 1].forEach(f => {
+      const t = t0 + spanT * f, d = new Date(t);
+      xLabelsHtml += '<text x="' + getX(t) + '" y="' + (H - 8) + '" text-anchor="middle" fill="' + p.muted +
+        '" font-family="Space Mono" font-size="10">' + fmtDM(d) + '</text>';
     });
+
+    const dotsHtml = data.map(d => {
+      const x = getX(d.date.getTime()), y = getY(d.paceSec);
+      const fill = d.hr <= 143 ? p.c2 : d.hr <= 146 ? p.c4 : p.trend;
+      return '<circle class="svg-hit" cx="' + x + '" cy="' + y + '" r="15" data-tip="' + d.label + ' · ' + d.km.toFixed(1) + ' ק״מ · קצב ' + formatPace(d.paceSec) +
+        ' · דופק ' + d.hr + (d.pre ? ' (לפני התוכנית)' : '') + '"' + (d.act ? ' data-act="' + d.act + '" tabindex="0" role="button"' : '') + ' />' +
+        '<circle class="svg-point" cx="' + x + '" cy="' + y + '" r="' + (d.pre ? 4.2 : 5.5) + '" fill="' + fill + '"' + (d.pre ? ' fill-opacity="0.45"' : '') +
+        ' stroke="' + p.ink + '" stroke-width="1.8"' + (d.pre ? ' stroke-opacity="0.45"' : '') + ' />';
+    }).join('');
 
     container.innerHTML =
       '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto overflow-visible" dir="ltr">' +
-        gridHtml +
-        '<line x1="' + getX(0) + '" y1="' + getY(intercept) + '" x2="' + getX(n - 1) + '" y2="' + getY(intercept + slope * (n - 1)) +
-          '" stroke="' + p.trend + '" stroke-width="2.5" stroke-dasharray="6 4" />' +
+        gridHtml + planLine + trendHtml +
         '<line x1="' + pad.left + '" y1="' + (pad.top + plotH) + '" x2="' + (W - pad.right) + '" y2="' + (pad.top + plotH) +
           '" stroke="' + p.axis + '" stroke-width="1.5" />' +
         xLabelsHtml + dotsHtml +
@@ -2810,10 +2832,11 @@
     }));
 
     CHART_DATA.easy = rows
-      .filter(r => r.type === 'running_easy' && r.pace_avg && r.avg_hr && r.avg_hr >= 135 && r.avg_hr <= 155)
+      .filter(r => r.type === 'running_easy' && r.pace_avg && r.avg_hr && r.distance_km >= EASY_MIN_KM &&
+                   r.avg_hr >= EASY_HR_MIN && r.avg_hr <= EASY_HR_MAX && dayDiff(todayStart(), r.ts) <= EASY_WINDOW_DAYS)
       .sort((a, b) => new Date(a.ts) - new Date(b.ts))
-      .slice(-14)
-      .map(r => ({ label: shortDate(r.ts), paceSec: paceToSeconds(r.pace_avg), hr: r.avg_hr, act: rowAct(r) }));
+      .map(r => ({ date: dayStart(r.ts), label: shortDate(r.ts), paceSec: paceToSeconds(r.pace_avg), hr: r.avg_hr,
+                   km: r.distance_km, pre: dayStart(r.ts) < new Date(PLAN[0].start + 'T00:00:00'), act: rowAct(r) }));
 
     // ── plan table rows
     const tableRows = PLAN.map(pl => {
@@ -3022,10 +3045,10 @@
           '</div>' +
           '<div class="ds-card p-5 space-y-3">' +
             '<div class="flex items-center justify-between flex-wrap gap-2">' +
-              '<h3 class="text-base sm:text-lg font-extrabold">ריצות קלות — קצב באותו דופק (135–155)</h3>' +
+              '<h3 class="text-base sm:text-lg font-extrabold">ריצות קלות — קצב באותו דופק (135–150)</h3>' +
               '<span class="ds-chip ds-chip-danger text-xs">קו מגמה</span>' +
             '</div><div id="chart-easy" class="w-full"></div>' +
-            '<p class="text-xs font-medium" style="color: var(--muted);">הקו צפוי לרדת ככל שהסיבולת משתפרת — אותו דופק, קצב מהיר יותר</p>' +
+            '<p class="text-xs font-medium" style="color: var(--muted);">ריצות של 4 ק״מ ומעלה, 6 חודשים אחרונים, ציר לפי תאריך. נקודות דהויות: לפני התוכנית. קו המגמה מחושב מריצות התוכנית בלבד (מ-3 ריצות). הקו צפוי לרדת ככל שהסיבולת משתפרת.</p>' +
           '</div>' +
         '</div>' +
       '</section>' +
