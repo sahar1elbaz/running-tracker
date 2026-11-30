@@ -1298,6 +1298,7 @@
   let LAST_ROWS = [];
   let INSIGHTS_OPEN = false;
   let IS_DEMO = false;
+  let IS_VIEWER = false; // viewer = read-only: no editing of any field
   let DATA_UID = null; // whose training data is shown: own id, or the athlete a viewer is linked to
 
   if (window.supabase && window.supabase.createClient) {
@@ -1435,6 +1436,7 @@
   }
 
   function saveGoalsState() {
+    if (IS_VIEWER) return;
     try { localStorage.setItem(GOALS_STORAGE_KEY, JSON.stringify(goalsState)); }
     catch (e) { console.warn('Could not save goals:', e); }
   }
@@ -1552,6 +1554,7 @@
   }
 
   function openGoalModal() {
+    if (IS_VIEWER) return;
     populateGoalForm(getActiveGoal());
     renderSavedGoalsList();
     goalModal.classList.add('open');
@@ -1598,6 +1601,7 @@
   });
 
   document.getElementById('goal-form').addEventListener('submit', e => {
+    if (IS_VIEWER) { e.preventDefault(); return; }
     e.preventDefault();
     const runnerName = inRunner.value.trim();
     const raceName = inRace.value.trim();
@@ -3506,6 +3510,13 @@
         const { data: links } = await sb.from('coach_athletes').select('athlete_id').eq('coach_id', session.user.id).eq('status', 'active').limit(1);
         if (links && links.length) DATA_UID = links[0].athlete_id;
       } catch (e) { console.warn('viewer link', e); }
+    }
+    if (DATA_UID !== session.user.id) {
+      IS_VIEWER = true;
+      goalsState = { goals: DEFAULT_GOALS.slice(), activeId: DEFAULT_GOALS[0].id };
+      document.getElementById('open-goal-modal-btn').style.display = 'none';
+      goalModal.classList.remove('open');
+      document.getElementById('goal-form').querySelectorAll('input,select,textarea,button').forEach(el => { el.disabled = true; });
     }
 
     if (prof.theme_id && STYLE_IDS.includes(prof.theme_id)) applyDesignStyle(prof.theme_id);
