@@ -1392,10 +1392,23 @@
     return p[2] + '.' + p[1] + '.' + p[0];
   }
 
+  // כל חישובי "היום" נעשים לפי שעון ישראל, לא לפי אזור הזמן של הדפדפן.
+  // ilDay מחזיר חצות מקומי (בדפדפן) של התאריך הקלנדרי בישראל, כך ששאר הקוד (getDate/getDay/סיכומי ימים) ממשיך לעבוד.
+  const IL_FMT = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+  function ilParts(d) {
+    const o = {};
+    IL_FMT.formatToParts(new Date(d)).forEach(p => { o[p.type] = p.value; });
+    return o;
+  }
+  function ilDay(d) {
+    const p = ilParts(d);
+    return new Date(+p.year, +p.month - 1, +p.day);
+  }
   function todayStart() {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
+    return ilDay(new Date());
   }
 
   function calcDaysUntil(isoDate) {
@@ -1408,17 +1421,16 @@
   const HE_DAYS = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 
   function shortDate(ts) {
-    const d = new Date(ts);
+    const d = ilDay(ts);
     return d.getDate() + ' ' + HE_MONTHS[d.getMonth()];
   }
   function formatDate(ts) {
-    const d = new Date(ts);
+    const d = ilDay(ts);
     return d.getDate() + ' ' + HE_MONTHS[d.getMonth()] + ' (יום ' + HE_DAYS[d.getDay()] + ')';
   }
   function formatTs(ts) {
-    const d = new Date(ts);
-    const pad = n => (n < 10 ? '0' : '') + n;
-    return d.getDate() + ' ' + HE_MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    const p = ilParts(ts);
+    return (+p.day) + ' ' + HE_MONTHS[+p.month - 1] + ' ' + p.year + ', ' + p.hour + ':' + p.minute;
   }
 
   /* ========================================================================
@@ -1859,7 +1871,7 @@
   function groupByWeek(rows) {
     const weeks = {};
     rows.forEach(r => {
-      const wi = getWeekOf(new Date(r.ts));
+      const wi = getWeekOf(ilDay(r.ts));
       if (wi < 0) return; // history from before the plan: kept out of week 0
       if (!weeks[wi]) weeks[wi] = [];
       weeks[wi].push(r);
@@ -2072,7 +2084,11 @@
   const EASY_MIN_KM = 4, EASY_HR_MIN = 135, EASY_HR_MAX = 150, EASY_WINDOW_DAYS = 180;
   const RHR_ALERT_AVG7 = 57.5;   // לפי ספי ההתראה של הסוכן (half-marathon-agent-handoff §7)
 
-  function dayStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+  // מחרוזת/זמן של פעילות -> היום בישראל; Date שכבר מנורמל (חצות מקומי) נשאר כמו שהוא
+  function dayStart(d) {
+    if (typeof d === 'string') return ilDay(d);
+    const x = new Date(d); x.setHours(0, 0, 0, 0); return x;
+  }
   function dayDiff(a, b) { return Math.round((dayStart(a) - dayStart(b)) / DAY_MS); }
   function fmtDM(d) { return d.getDate() + '.' + (d.getMonth() + 1); }
 
@@ -2949,7 +2965,7 @@
   function showRowDetail(idx) {
     const r = DETAIL_ROWS[idx];
     if (!r) return;
-    const wi = getWeekOf(new Date(r.ts));
+    const wi = getWeekOf(ilDay(r.ts));
     openDetail('פירוט פעילות — ' + esc(shortDate(r.ts)),
       rowCard(r) +
       (wi >= 0 ? '<div>' + backToWeekBtn(wi) + '</div>'
