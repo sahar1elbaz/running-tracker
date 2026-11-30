@@ -1307,22 +1307,22 @@
      3. TRAINING PLAN (16 weeks; each week runs Sunday–Saturday, week 0 starts Wed 11.11)
      ======================================================================== */
   const PLAN = [
-    { week: 0, label: '0 – התאוששות', dates: '11–14.11', start: '2026-11-11', km: 11,  qual: null,              easy: '30 דק׳',               long: '40 דק׳',                     cf: 3 },
-    { week: 1, label: '1',            dates: '15–21.11', start: '2026-11-15', km: 24,  qual: 'פארטלק 40 דק׳',    easy: '35 דק׳ + 4 סטריידים',  long: '11 ק״מ קל',                  cf: 3 },
-    { week: 2, label: '2',            dates: '22–28.11', start: '2026-11-22', km: 27,  qual: '3×8 דק׳ ב-4:45',   easy: '40 דק׳ + 6 סטריידים',  long: '12 ק״מ קל',                  cf: 3 },
-    { week: 3, label: '3',            dates: '29.11–5.12', start: '2026-11-29', km: 28, qual: '6×800 מ׳ ב-4:15', easy: '40 דק׳ + 6 סטריידים',  long: '13 ק״מ קל',                  cf: 3 },
-    { week: 4, label: '4 – הורדה + מבחן', dates: '6–12.12', start: '2026-12-06', km: 23, qual: 'מבחן 5 ק״מ',    easy: '30 דק׳ קל',            long: '10 ק״מ קל',                  cf: 3 },
-    { week: 5, label: '5',            dates: '13–19.12', start: '2026-12-13', km: 31,  qual: '2×15 דק׳ ב-4:40',  easy: '45 דק׳ + 6 סטריידים',  long: '14 ק״מ קל',                  cf: 3 },
-    { week: 6, label: '6',            dates: '20–26.12', start: '2026-12-20', km: 31,  qual: '5×1 ק״מ ב-4:15',   easy: '45 דק׳ קל',            long: '15 ק״מ, 3 אחרונים ב-4:50',   cf: 3 },
-    { week: 7, label: '7',            dates: '27.12–2.1', start: '2026-12-27', km: 33, qual: '3×2 ק״מ ב-4:40',   easy: '45 דק׳ + 6 סטריידים',  long: '16 ק״מ קל',                  cf: 3 },
-    { week: 8, label: '8 – הורדה',    dates: '3–9.1',    start: '2027-01-03', km: 25,  qual: '20 דק׳ רציף ב-4:40', easy: '35 דק׳ קל',          long: '12 ק״מ קל',                  cf: 3 },
-    { week: 9, label: '9',            dates: '10–16.1',  start: '2027-01-10', km: 35,  qual: '4×2 ק״מ ב-4:40',   easy: '50 דק׳ + 6 סטריידים',  long: '17 ק״מ, 5 אחרונים ב-4:50',   cf: 3 },
-    { week: 10, label: '10',          dates: '17–23.1',  start: '2027-01-17', km: 35,  qual: '6×1 ק״מ ב-4:10',   easy: '50 דק׳ קל',            long: '18 ק״מ קל',                  cf: 3 },
-    { week: 11, label: '11',          dates: '24–30.1',  start: '2027-01-24', km: 35,  qual: '3×3 ק״מ ב-4:47',   easy: '45 דק׳ + 6 סטריידים',  long: '16 ק״מ + 2×4 ק״מ ב-4:47',    cf: 3 },
-    { week: 12, label: '12 – הורדה + מבחן', dates: '31.1–6.2', start: '2027-01-31', km: 27, qual: '4×1 ק״מ ב-4:20', easy: '40 דק׳ קל',            long: 'מבחן 10 ק״מ',                cf: 3 },
-    { week: 13, label: '13 – שיא',    dates: '7–13.2',   start: '2027-02-07', km: 38,  qual: '2×5 ק״מ ב-4:47',   easy: '45 דק׳ קל',            long: '18 ק״מ, 6 אחרונים ב-4:50',   cf: 3 },
-    { week: 14, label: '14 – טייפר',  dates: '14–20.2',  start: '2027-02-14', km: 27,  qual: '3×2 ק״מ ב-4:47',   easy: '40 דק׳ קל',            long: '12 ק״מ קל',                  cf: 2 },
-    { week: 15, label: '15 – מירוץ',  dates: '21–27.2',  start: '2027-02-21', km: 32,  qual: '30 דק׳ קל עם 3×1 ק״מ', easy: '20 דק׳ + 4 סטריידים', long: 'המירוץ 21.1 ק״מ',        cf: 1 }
+    { week: 0, label: '0 – התאוששות', dates: '11–14.11', start: '2026-11-11', km: 11,  qual: null,              qd: null, easy: '30 דק׳',               long: '40 דק׳',                     cf: 3 },
+    { week: 1, label: '1',            dates: '15–21.11', start: '2026-11-15', km: 24,  qual: 'פארטלק 40 דק׳',    qd: null, easy: '35 דק׳ + 4 סטריידים',  long: '11 ק״מ קל',                  cf: 3 },
+    { week: 2, label: '2',            dates: '22–28.11', start: '2026-11-22', km: 27,  qual: '3×8 דק׳ ב-4:45',   qd: { reps: 3, pace: '4:45' }, easy: '40 דק׳ + 6 סטריידים',  long: '12 ק״מ קל',                  cf: 3 },
+    { week: 3, label: '3',            dates: '29.11–5.12', start: '2026-11-29', km: 28, qual: '6×800 מ׳ ב-4:15', qd: { reps: 6, pace: '4:15' }, easy: '40 דק׳ + 6 סטריידים',  long: '13 ק״מ קל',                  cf: 3 },
+    { week: 4, label: '4 – הורדה + מבחן', dates: '6–12.12', start: '2026-12-06', km: 23, qual: 'מבחן 5 ק״מ',    qd: { test: true }, easy: '30 דק׳ קל',            long: '10 ק״מ קל',                  cf: 3 },
+    { week: 5, label: '5',            dates: '13–19.12', start: '2026-12-13', km: 31,  qual: '2×15 דק׳ ב-4:40',  qd: { reps: 2, pace: '4:40' }, easy: '45 דק׳ + 6 סטריידים',  long: '14 ק״מ קל',                  cf: 3 },
+    { week: 6, label: '6',            dates: '20–26.12', start: '2026-12-20', km: 31,  qual: '5×1 ק״מ ב-4:15',   qd: { reps: 5, pace: '4:15' }, easy: '45 דק׳ קל',            long: '15 ק״מ, 3 אחרונים ב-4:50',   cf: 3 },
+    { week: 7, label: '7',            dates: '27.12–2.1', start: '2026-12-27', km: 33, qual: '3×2 ק״מ ב-4:40',   qd: { reps: 3, pace: '4:40' }, easy: '45 דק׳ + 6 סטריידים',  long: '16 ק״מ קל',                  cf: 3 },
+    { week: 8, label: '8 – הורדה',    dates: '3–9.1',    start: '2027-01-03', km: 25,  qual: '20 דק׳ רציף ב-4:40', qd: { reps: 1, pace: '4:40' }, easy: '35 דק׳ קל',          long: '12 ק״מ קל',                  cf: 3 },
+    { week: 9, label: '9',            dates: '10–16.1',  start: '2027-01-10', km: 35,  qual: '4×2 ק״מ ב-4:40',   qd: { reps: 4, pace: '4:40' }, easy: '50 דק׳ + 6 סטריידים',  long: '17 ק״מ, 5 אחרונים ב-4:50',   cf: 3 },
+    { week: 10, label: '10',          dates: '17–23.1',  start: '2027-01-17', km: 35,  qual: '6×1 ק״מ ב-4:10',   qd: { reps: 6, pace: '4:10' }, easy: '50 דק׳ קל',            long: '18 ק״מ קל',                  cf: 3 },
+    { week: 11, label: '11',          dates: '24–30.1',  start: '2027-01-24', km: 35,  qual: '3×3 ק״מ ב-4:47',   qd: { reps: 3, pace: '4:47' }, easy: '45 דק׳ + 6 סטריידים',  long: '16 ק״מ + 2×4 ק״מ ב-4:47',    cf: 3 },
+    { week: 12, label: '12 – הורדה + מבחן', dates: '31.1–6.2', start: '2027-01-31', km: 27, qual: '4×1 ק״מ ב-4:20', qd: { reps: 4, pace: '4:20' }, easy: '40 דק׳ קל',            long: 'מבחן 10 ק״מ',                cf: 3 },
+    { week: 13, label: '13 – שיא',    dates: '7–13.2',   start: '2027-02-07', km: 38,  qual: '2×5 ק״מ ב-4:47',   qd: { reps: 2, pace: '4:47' }, easy: '45 דק׳ קל',            long: '18 ק״מ, 6 אחרונים ב-4:50',   cf: 3 },
+    { week: 14, label: '14 – טייפר',  dates: '14–20.2',  start: '2027-02-14', km: 27,  qual: '3×2 ק״מ ב-4:47',   qd: { reps: 3, pace: '4:47' }, easy: '40 דק׳ קל',            long: '12 ק״מ קל',                  cf: 2 },
+    { week: 15, label: '15 – מירוץ',  dates: '21–27.2',  start: '2027-02-21', km: 32,  qual: '30 דק׳ קל עם 3×1 ק״מ', qd: null, easy: '20 דק׳ + 4 סטריידים', long: 'המירוץ 21.1 ק״מ',        cf: 1 }
   ];
 
   /* ========================================================================
@@ -1754,6 +1754,14 @@
       .order('ts', { ascending: true });
     if (error) throw new Error(error.message);
     return data || [];
+  }
+
+  async function fetchLaps() {
+    try {
+      const { data, error } = await sb.from('workout_laps').select('*').eq('user_id', SESSION.user.id).order('workout_ts', { ascending: true }).order('lap_index', { ascending: true });
+      if (error) throw new Error(error.message);
+      return data || [];
+    } catch (e) { console.warn('laps', e); return []; }
   }
 
   /* עדכון אחרון של הסוכן — חותמת זמן בלבד (טבלת sync_log), בלי חישובים */
@@ -2449,7 +2457,360 @@
     renderLineAreaChart('chart-vo2', CHART_DATA.vo2, p.c4, 'VO2max', 1);
     renderVolumeBarChart(CHART_DATA.volume);
     renderEasyScatterChart(CHART_DATA.easy);
+    renderQualityChart();
+    renderQualityTrendChart();
     bindTooltips();
+  }
+
+  /* ========================================================================
+     11א. ניתוח ריצות איכות — הקפות גולמיות מ-workout_laps, כל החישוב בצד הלקוח
+     (הסוכן כותב שורות גולמיות בלבד; הערכות וטקסטים נגזרים כאן לפי כללים קבועים)
+     ======================================================================== */
+  let LAPS = [];          // שורות גולמיות מטבלת workout_laps
+  let QRUNS = [];         // ריצות איכות מנותחות (ישנה → חדשה)
+  let Q_SEL = -1;         // הריצה שמוצגת
+  const Q_HIT = 5, Q_NEAR = 10;   // שניות לק״מ: בול ביעד / קרוב
+  const Q_FADE_BAD = 6, Q_DRIFT_BAD = 8, Q_WARM_HR = 150;
+
+  function qNum(t) { return '<span class="font-mono-num">' + t + '</span>'; }
+  function ilDateKey(iso) {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(iso));
+  }
+  function qAvg(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null; }
+  function qWeighted(items, valKey, wKey) {
+    let sw = 0, sv = 0;
+    items.forEach(i => { if (i[valKey] != null && i[wKey] > 0) { sv += i[valKey] * i[wKey]; sw += i[wKey]; } });
+    return sw ? sv / sw : null;
+  }
+
+  function buildQualityRuns(rows) {
+    const byRun = {};
+    rows.forEach(r => { (byRun[r.workout_ts] = byRun[r.workout_ts] || []).push(r); });
+    const runs = Object.keys(byRun).map(ts => {
+      const laps = byRun[ts].slice().sort((a, b) => a.lap_index - b.lap_index).map(l => ({
+        i: l.lap_index, type: String(l.lap_type || '').toUpperCase(),
+        m: l.distance_m || 0, sec: l.duration_s || 0, hrAvg: l.avg_hr, hrMax: l.max_hr
+      })).filter(l => l.m >= 50 || l.sec >= 20);          // מסנן הקפות שאריות של כמה מטרים
+      const dateKey = ilDateKey(ts);
+      const wi = getWeekOf(new Date(dateKey + 'T00:00:00'));
+      const plan = wi >= 0 ? PLAN[wi] : null;
+      const qd = plan ? plan.qd : null;
+      const isWork = l => l.type === 'ACTIVE' || l.type === 'INTERVAL';
+      const isRec = l => l.type === 'RECOVERY' || l.type === 'REST';
+      const sets = [], recs = [];
+      let cur = null;
+      laps.forEach(l => {
+        if (isWork(l)) {
+          if (!cur) { cur = []; sets.push(cur); }
+          cur.push(l);
+        } else if (isRec(l)) {
+          if (cur) { recs.push(l); cur = null; }
+        } else { cur = null; }
+      });
+      const S = sets.map((grp, k) => {
+        const m = grp.reduce((a, l) => a + l.m, 0), sec = grp.reduce((a, l) => a + l.sec, 0);
+        return {
+          n: k + 1, m: m, sec: sec, pace: m ? sec / m * 1000 : null,
+          hrAvg: qWeighted(grp, 'hrAvg', 'sec'),
+          hrMax: Math.max.apply(null, grp.map(l => l.hrMax || 0)) || null
+        };
+      });
+      const R = recs.map((l, k) => ({
+        n: k + 1, m: l.m, sec: l.sec, hrAvg: l.hrAvg, hrMax: l.hrMax,
+        drop: (S[k] && S[k].hrMax != null && l.hrAvg != null) ? S[k].hrMax - l.hrAvg : null
+      }));
+      const warm = laps.filter(l => l.type === 'WARMUP'), cool = laps.filter(l => l.type === 'COOLDOWN');
+      const target = qd && qd.pace ? paceToSeconds(qd.pace) : null;
+      S.forEach(s => {
+        s.dev = target != null && s.pace != null ? s.pace - target : null;
+        s.status = s.dev == null ? null : (Math.abs(s.dev) <= Q_HIT ? 'hit' : Math.abs(s.dev) <= Q_NEAR ? 'near' : (s.dev < 0 ? 'fast' : 'slow'));
+      });
+      const totM = S.reduce((a, s) => a + s.m, 0), totSec = S.reduce((a, s) => a + s.sec, 0);
+      const avgPace = totM ? totSec / totM * 1000 : null;
+      const pairPace = arr => { const m = arr.reduce((a, s) => a + s.m, 0), t = arr.reduce((a, s) => a + s.sec, 0); return m ? t / m * 1000 : null; };
+      let fade = null;
+      if (S.length >= 4) fade = pairPace(S.slice(-2)) - pairPace(S.slice(0, 2));
+      else if (S.length >= 2) fade = S[S.length - 1].pace - S[0].pace;
+      const drift = (S.length >= 2 && S[0].hrAvg != null && S[S.length - 1].hrAvg != null) ? S[S.length - 1].hrAvg - S[0].hrAvg : null;
+      const nIn10 = S.filter(s => s.status === 'hit' || s.status === 'near').length;
+      const nIn5 = S.filter(s => s.status === 'hit').length;
+      const run = {
+        ts: ts, dateKey: dateKey, date: new Date(dateKey + 'T00:00:00'), wi: wi, plan: plan, qd: qd, target: target,
+        sets: S, recs: R, avgPace: avgPace, avgDev: (target != null && avgPace != null) ? avgPace - target : null,
+        fade: fade, drift: drift, nIn10: nIn10, nIn5: nIn5,
+        hrAvg: qWeighted(S, 'hrAvg', 'sec'), hrPeak: S.length ? Math.max.apply(null, S.map(s => s.hrMax || 0)) : null,
+        warmHr: qWeighted(warm, 'hrAvg', 'sec'), coolHr: qWeighted(cool, 'hrAvg', 'sec'),
+        isTest: !!(qd && qd.test)
+      };
+      run.verdict = qVerdict(run);
+      return run;
+    });
+    return runs.filter(r => r.sets.length).sort((a, b) => a.ts < b.ts ? -1 : 1);
+  }
+
+  function qVerdict(r) {
+    if (r.isTest) return { cls: 'ds-chip', label: 'מבחן' };
+    if (r.target == null || !r.sets.length) return { cls: 'ds-chip', label: 'ללא יעד' };
+    const n = r.sets.length;
+    if (r.nIn10 === n && (r.fade == null || r.fade < Q_FADE_BAD) && (r.drift == null || r.drift <= Q_DRIFT_BAD)) return { cls: 'ds-chip ds-chip-success', label: 'ריצת איכות טובה' };
+    if (r.nIn10 >= Math.ceil(n * 0.6)) return { cls: 'ds-chip ds-chip-warn', label: 'סבירה' };
+    return { cls: 'ds-chip ds-chip-danger', label: 'לבדוק' };
+  }
+
+  function qDevText(d) {
+    if (d == null) return '—';
+    const a = Math.round(Math.abs(d));
+    if (a === 0) return 'בול ביעד';
+    return (d < 0 ? 'מהיר ב-' : 'איטי ב-') + a + ' שנ׳';
+  }
+  function qStatusChip(st) {
+    const map = { hit: ['ds-chip ds-chip-success', 'בול ביעד'], near: ['ds-chip ds-chip-warn', 'קרוב'], fast: ['ds-chip ds-chip-danger', 'מהיר מדי'], slow: ['ds-chip ds-chip-danger', 'איטי'] };
+    const m = map[st]; return m ? '<span class="' + m[0] + ' text-[11px]">' + m[1] + '</span>' : '';
+  }
+
+  function qInsights(r) {
+    const out = [];
+    const n = r.sets.length;
+    const plannedReps = r.qd && r.qd.reps ? r.qd.reps : null;
+    if (r.isTest) {
+      const tot = r.sets.reduce((a, s) => a + s.sec, 0), m = r.sets.reduce((a, s) => a + s.m, 0);
+      out.push({ i: '🏁', t: 'מבחן: ' + qNum(Math.round(m)) + ' מ׳ ב-' + qNum(formatPace(tot)) + ', קצב ממוצע ' + qNum(formatPace(r.avgPace)) + ' לק״מ.' });
+      return out;
+    }
+    if (r.target == null) return out;
+    if (plannedReps && n !== plannedReps) out.push({ i: '🔢', t: 'זוהו ' + qNum(n) + ' מרווחים מול ' + qNum(plannedReps) + ' בתוכנית.' });
+    out.push({ i: '🎯', t: qNum(r.nIn5) + ' מתוך ' + qNum(n) + ' מרווחים בטווח של עד ' + qNum(Q_HIT) + ' שנ׳ מהיעד (' + qNum(formatPace(r.target)) + '), ו-' + qNum(r.nIn10) + ' בטווח של עד ' + qNum(Q_NEAR) + ' שנ׳. קצב ממוצע במרווחים: ' + qNum(formatPace(r.avgPace)) + '.' });
+    const off = r.sets.filter(s => s.status === 'fast' || s.status === 'slow');
+    if (off.length) out.push({ i: '⚠️', t: off.map(s => 'מרווח ' + qNum(s.n) + ' ' + qDevText(s.dev)).join(' · ') + '.' });
+    if (r.sets[0] && r.sets[0].dev != null && r.sets[0].dev < -Q_NEAR) out.push({ i: '🐇', t: 'המרווח הראשון יצא מהר מהיעד. התחלה איטית יותר תשמור כוח לסוף.' });
+    if (r.fade != null) {
+      if (r.fade >= Q_FADE_BAD) out.push({ i: '📉', t: 'האטה של ' + qNum(Math.round(r.fade)) + ' שנ׳ בין תחילת הריצה לסופה.' });
+      else if (r.fade <= -3) out.push({ i: '📈', t: 'הקצב התחזק לקראת הסוף (' + qNum(Math.round(-r.fade)) + ' שנ׳ מהר יותר מההתחלה).' });
+      else out.push({ i: '〰️', t: 'קצב יציב לאורך הריצה (הפרש של ' + qNum(Math.round(Math.abs(r.fade))) + ' שנ׳ בין ההתחלה לסוף).' });
+    }
+    const hrs = r.sets.map(s => s.hrAvg).filter(v => v != null);
+    if (hrs.length) {
+      let t = 'דופק ממוצע במרווחים ' + qNum(Math.round(Math.min.apply(null, hrs))) + ' עד ' + qNum(Math.round(Math.max.apply(null, hrs))) + ', שיא ' + qNum(r.hrPeak) + '.';
+      if (r.drift != null) t += r.drift > Q_DRIFT_BAD ? ' הדופק טיפס ב-' + qNum(Math.round(r.drift)) + ' פעימות מהמרווח הראשון לאחרון.' : (r.drift < -3 ? ' הדופק לא עלה לאורך הריצה.' : ' סחיפת הדופק קטנה.');
+      out.push({ i: '❤️', t: t });
+    }
+    const drops = r.recs.map(x => x.drop).filter(v => v != null);
+    if (drops.length) {
+      const ad = Math.round(qAvg(drops));
+      const rh = r.recs.map(x => x.hrAvg).filter(v => v != null);
+      let t = 'בהפסקות הדופק ירד בממוצע ' + qNum(ad) + ' פעימות משיא המרווח (' + (ad >= 15 ? 'התאוששות טובה' : ad >= 8 ? 'התאוששות בינונית' : 'התאוששות חלשה') + ').';
+      if (rh.length >= 3 && rh[rh.length - 1] - rh[0] >= 5) t += ' דופק ההפסקות עלה לאורך הריצה, סימן לעייפות מצטברת.';
+      out.push({ i: '🔄', t: t });
+    }
+    if (r.warmHr != null && r.warmHr > Q_WARM_HR) out.push({ i: '🔥', t: 'החימום לא היה קל: דופק ממוצע ' + qNum(Math.round(r.warmHr)) + ' (יעד מתחת ל-' + qNum(Q_WARM_HR) + ').' });
+    return out;
+  }
+
+  function qNextStep(r) {
+    if (r.isTest || r.target == null) return '';
+    const n = r.sets.length;
+    const firstFast = r.sets[0] && r.sets[0].dev != null && r.sets[0].dev < -Q_NEAR;
+    if (r.fade != null && r.fade >= Q_FADE_BAD) return 'בריצת האיכות הבאה: להתחיל איטי ב-3 עד 5 שניות או להאריך את ההתאוששות ב-30 שניות.';
+    if (firstFast) return 'בריצת האיכות הבאה: להתחיל איטי ב-3 עד 5 שניות מהיעד.';
+    if (r.nIn5 === n && (r.fade == null || r.fade < Q_FADE_BAD) && (r.drift == null || r.drift <= Q_DRIFT_BAD)) return 'כל המרווחים בול ביעד בלי האטה. אפשר לשקול להקדים את הקצב ב-2 עד 3 שניות, אם הדופק במנוחה תקין.';
+    return 'בריצת האיכות הבאה: להישאר על הקצב המתוכנן ולשמור על עקביות בין המרווחים.';
+  }
+
+  function qualityTrendText() {
+    const cmp = QRUNS.filter(r => r.avgDev != null && !r.isTest);
+    if (cmp.length < 2) return 'מגמה תופיע אחרי שתהיינה לפחות שתי ריצות איכות עם מרווחים לפי יעד.';
+    const a = cmp[cmp.length - 1], b = cmp[cmp.length - 2];
+    const da = Math.abs(a.avgDev), db = Math.abs(b.avgDev);
+    let t = 'הקצב הממוצע במרווחים הפעם ' + qDevText(a.avgDev) + ' מהיעד, לעומת ' + qDevText(b.avgDev) + ' בריצה הקודמת (' + fmtDM(b.date) + ').';
+    if (da + 2 < db) t += ' ההתקרבות ליעד השתפרה.';
+    else if (da > db + 2) t += ' הקצב התרחק מהיעד לעומת הפעם הקודמת.';
+    else t += ' ללא שינוי משמעותי.';
+    return t;
+  }
+
+  /* ---- HTML ---- */
+  function qualityPickerHtml() {
+    return QRUNS.map((r, k) => {
+      const sel = k === Q_SEL;
+      return '<button type="button" class="ds-chip text-xs ' + (sel ? 'ds-chip-accent' : '') + '" data-act="qrun:' + k + '" aria-pressed="' + sel + '">' +
+        fmtDM(r.date) + ' · שבוע ' + (r.wi >= 0 ? r.wi : '—') + (k === QRUNS.length - 1 ? ' · אחרונה' : '') + '</button>';
+    }).reverse().join('');
+  }
+
+  function qualityRunHtml(r) {
+    const v = r.verdict;
+    const tile = (label, val, sub) => '<div class="ds-subbox p-3"><div class="text-[11px] font-bold" style="color: var(--muted);">' + label + '</div>' +
+      '<div class="font-mono-num text-xl font-bold mt-1" dir="ltr" style="text-align:right;">' + val + '</div><div class="text-[11px] mt-0.5" style="color: var(--muted);">' + sub + '</div></div>';
+    const tiles = '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
+      tile('קצב ממוצע במרווחים', r.avgPace != null ? formatPace(r.avgPace) : '—', r.target != null ? 'יעד ' + formatPace(r.target) + ' · ' + qDevText(r.avgDev) : (r.isTest ? 'מבחן' : 'ללא יעד')) +
+      tile('מרווחים בקצב', r.target != null ? r.nIn10 + '/' + r.sets.length : '—', r.target != null ? 'עד ' + Q_NEAR + ' שנ׳ מהיעד' : '') +
+      tile('האטה בסוף', r.fade != null ? (r.fade > 0 ? '+' : '') + Math.round(r.fade) : '—', 'שנ׳ לק״מ, סוף מול התחלה') +
+      tile('סחיפת דופק', r.drift != null ? (r.drift > 0 ? '+' : '') + Math.round(r.drift) : '—', 'פעימות, אחרון מול ראשון') +
+      '</div>';
+    const rows = r.sets.map((s, k) => {
+      const rc = r.recs[k];
+      return '<tr><td class="font-mono-num">' + s.n + '</td>' +
+        '<td class="font-mono-num">' + Math.round(s.m) + ' מ׳</td>' +
+        '<td class="font-mono-num font-bold">' + formatPace(s.pace) + '</td>' +
+        '<td>' + (s.dev != null ? qNum((s.dev > 0 ? '+' : '') + Math.round(s.dev)) + ' ' + qStatusChip(s.status) : '—') + '</td>' +
+        '<td class="font-mono-num">' + (s.hrAvg != null ? Math.round(s.hrAvg) : '—') + ' / ' + (s.hrMax || '—') + '</td>' +
+        '<td class="font-mono-num">' + (rc ? (rc.hrAvg != null ? Math.round(rc.hrAvg) : '—') + (rc.drop != null ? ' (' + (rc.drop > 0 ? '−' : '+') + Math.abs(Math.round(rc.drop)) + ')' : '') : '—') + '</td></tr>';
+    }).join('');
+    const table = '<div class="ds-table-wrap"><table class="ds-table"><thead><tr>' +
+      '<th>מרווח</th><th>אורך</th><th>קצב</th><th>מול היעד (שנ׳)</th><th>דופק ממוצע / שיא</th><th>דופק בהפסקה (ירידה)</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    const ins = qInsights(r);
+    const next = qNextStep(r);
+    const insHtml = '<div class="ds-subbox p-4 space-y-2">' +
+      '<p class="text-xs font-bold uppercase" style="color: var(--muted);">תובנות</p>' +
+      ins.map(x => '<div class="flex items-start gap-2 text-sm"><span>' + x.i + '</span><span>' + x.t + '</span></div>').join('') +
+      (next ? '<div class="flex items-start gap-2 text-sm font-bold pt-1"><span>👉</span><span>' + next + '</span></div>' : '') +
+      '</div>';
+    return '<div class="space-y-4">' +
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div><h3 class="text-base sm:text-lg font-extrabold">' + fmtDM(r.date) + ' · שבוע ' + (r.wi >= 0 ? r.wi : '—') + (r.plan && r.plan.qual ? ' · ' + esc(r.plan.qual) : '') + '</h3></div>' +
+        '<span class="' + v.cls + ' text-xs">' + v.label + '</span>' +
+      '</div>' +
+      tiles +
+      '<div id="chart-quality" class="w-full"></div>' +
+      '<p class="text-xs font-medium" style="color: var(--muted);">הקו המקווקו הוא קצב היעד, והרצועה סביבו היא ' + qNum('±' + Q_HIT) + ' שנ׳. מרווח גבוה בגרף = מהיר יותר. מתחת לכל נקודה: דופק ממוצע.</p>' +
+      table + insHtml +
+    '</div>';
+  }
+
+  function qualityHistoryHtml() {
+    const rows = QRUNS.slice().map((r, k) => ({ r: r, k: k })).reverse().map(o => {
+      const r = o.r, sel = o.k === Q_SEL;
+      return '<tr data-act="qrun:' + o.k + '"' + (sel ? ' style="background: var(--accent-soft);"' : '') + ' tabindex="0" role="button">' +
+        '<td class="font-mono-num">' + fmtDM(r.date) + '</td>' +
+        '<td class="font-mono-num">' + (r.wi >= 0 ? r.wi : '—') + '</td>' +
+        '<td>' + (r.plan && r.plan.qual ? esc(r.plan.qual) : '—') + '</td>' +
+        '<td class="font-mono-num">' + (r.target != null ? r.nIn10 + '/' + r.sets.length : r.sets.length) + '</td>' +
+        '<td class="font-mono-num">' + (r.avgPace != null ? formatPace(r.avgPace) : '—') + (r.target != null ? ' (יעד ' + formatPace(r.target) + ')' : '') + '</td>' +
+        '<td class="font-mono-num">' + (r.fade != null ? (r.fade > 0 ? '+' : '') + Math.round(r.fade) : '—') + '</td>' +
+        '<td class="font-mono-num">' + (r.hrAvg != null ? Math.round(r.hrAvg) : '—') + '</td>' +
+        '<td><span class="' + r.verdict.cls + ' text-[11px]">' + r.verdict.label + '</span></td></tr>';
+    }).join('');
+    return '<div class="ds-table-wrap"><table class="ds-table"><thead><tr>' +
+      '<th>תאריך</th><th>שבוע</th><th>אימון</th><th>בקצב</th><th>קצב ממוצע</th><th>האטה</th><th>דופק</th><th>הערכה</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  function qualityBodyHtml() {
+    if (!QRUNS.length) {
+      return '<div class="ds-subbox p-4 text-sm" style="color: var(--muted);">עדיין אין הקפות של ריצות איכות. הן יופיעו כאן אחרי ריצת האיכות הבאה, ביום שני.</div>';
+    }
+    const r = QRUNS[Q_SEL];
+    return '<div class="flex flex-wrap gap-2" id="quality-picker">' + qualityPickerHtml() + '</div>' +
+      '<div class="ds-card p-5">' + qualityRunHtml(r) + '</div>' +
+      '<div class="ds-card p-5 space-y-3">' +
+        '<div class="flex items-center justify-between gap-2"><h3 class="text-base sm:text-lg font-extrabold">מגמה לאורך התוכנית</h3>' +
+        '<span class="ds-chip text-xs">הפרש הקצב מהיעד</span></div>' +
+        '<div id="chart-qtrend" class="w-full"></div>' +
+        '<p class="text-xs font-medium" style="color: var(--muted);">כל עמודה היא ריצת איכות. מעל הקו: איטי מהיעד. מתחת לקו: מהיר מהיעד. לחיצה על עמודה או על שורה בטבלה פותחת את הריצה.</p>' +
+        '<p class="text-sm font-medium">' + qualityTrendText() + '</p>' +
+        qualityHistoryHtml() +
+      '</div>';
+  }
+
+  function buildQualitySection() {
+    return '<section class="space-y-3" id="quality-section">' +
+      '<h2 class="text-lg sm:text-xl font-black">ניתוח ריצות איכות</h2>' +
+      '<div id="quality-body" class="space-y-4">' + qualityBodyHtml() + '</div>' +
+    '</section>';
+  }
+
+  /* ---- Charts ---- */
+  function qPaceLabel(v) { return formatPace(v); }
+
+  function renderQualityChart() {
+    const container = document.getElementById('chart-quality');
+    if (!container) return;
+    const r = QRUNS[Q_SEL];
+    if (!r || !r.sets.length) { emptyChart(container, 'אין מרווחים להצגה'); return; }
+    const p = getChartPalette();
+    const D = chartDims(container), W = D.W, H = D.H + 20;
+    const pad = { top: 22, right: 50, bottom: 44, left: 46 };
+    const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+    const paces = r.sets.map(s => s.pace).concat(r.target != null ? [r.target - Q_HIT, r.target + Q_HIT] : []);
+    const yMin = Math.floor((Math.min.apply(null, paces) - 6) / 5) * 5, yMax = Math.ceil((Math.max.apply(null, paces) + 6) / 5) * 5;
+    const getY = v => pad.top + ((v - yMin) / (yMax - yMin)) * plotH;   // מהיר למעלה
+    const n = r.sets.length, step = plotW / n;
+    const getX = i => pad.left + step * i + step / 2;
+    let grid = '';
+    const ticks = 4;
+    for (let t = 0; t <= ticks; t++) {
+      const v = yMin + (yMax - yMin) * t / ticks, y = getY(v);
+      grid += '<line x1="' + pad.left + '" y1="' + y + '" x2="' + (W - pad.right) + '" y2="' + y + '" stroke="' + p.grid + '" stroke-width="1" stroke-dasharray="4 4" />' +
+        '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="' + p.muted + '" font-family="Space Mono" font-size="10.5">' + qPaceLabel(v) + '</text>';
+    }
+    let band = '';
+    if (r.target != null) {
+      const y1 = getY(r.target - Q_HIT), y2 = getY(r.target + Q_HIT), yt = getY(r.target);
+      band = '<rect x="' + pad.left + '" y="' + y1 + '" width="' + plotW + '" height="' + (y2 - y1) + '" fill="' + p.c2 + '" fill-opacity="0.14" />' +
+        '<line x1="' + pad.left + '" y1="' + yt + '" x2="' + (W - pad.right) + '" y2="' + yt + '" stroke="' + p.c2 + '" stroke-width="1.6" stroke-dasharray="6 4" />' +
+        '<text x="' + (W - pad.right) + '" y="' + (yt - 5) + '" text-anchor="end" fill="' + p.c2 + '" font-family="Space Mono" font-size="10">יעד ' + qPaceLabel(r.target) + '</text>';
+    }
+    const color = st => st === 'hit' ? p.c2 : st === 'near' ? p.c4 : st ? p.trend : p.c1;
+    const path = r.sets.map((s, i) => (i ? 'L' : 'M') + ' ' + getX(i) + ' ' + getY(s.pace)).join(' ');
+    const dots = r.sets.map((s, i) => {
+      const x = getX(i), y = getY(s.pace);
+      const tip = 'מרווח ' + s.n + ': ' + formatPace(s.pace) + (s.dev != null ? ' (' + qDevText(s.dev) + ')' : '') + ' · דופק ' + (s.hrAvg != null ? Math.round(s.hrAvg) : '—') + '/' + (s.hrMax || '—');
+      return '<circle class="svg-hit" cx="' + x + '" cy="' + y + '" r="16" data-tip="' + tip + '" />' +
+        '<circle class="svg-point" cx="' + x + '" cy="' + y + '" r="5" fill="' + color(s.status) + '" stroke="' + p.ink + '" stroke-width="1.5" />' +
+        '<text x="' + x + '" y="' + (y - 11) + '" text-anchor="middle" fill="' + p.ink + '" font-family="Space Mono" font-size="10.5" font-weight="700">' + formatPace(s.pace) + '</text>' +
+        '<text x="' + x + '" y="' + (H - 24) + '" text-anchor="middle" fill="' + p.muted + '" font-family="Space Mono" font-size="10">' + s.n + '</text>' +
+        '<text x="' + x + '" y="' + (H - 10) + '" text-anchor="middle" fill="' + p.axis + '" font-family="Space Mono" font-size="10">♥ ' + (s.hrAvg != null ? Math.round(s.hrAvg) : '—') + '</text>';
+    }).join('');
+    container.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto overflow-visible" dir="ltr">' +
+      grid + band +
+      '<line x1="' + pad.left + '" y1="' + (pad.top + plotH) + '" x2="' + (W - pad.right) + '" y2="' + (pad.top + plotH) + '" stroke="' + p.axis + '" stroke-width="1.5" />' +
+      '<path d="' + path + '" fill="none" stroke="' + p.c1 + '" stroke-opacity="0.55" stroke-width="' + p.strokeW + '" stroke-linejoin="round" />' +
+      dots + '</svg>';
+  }
+
+  function renderQualityTrendChart() {
+    const container = document.getElementById('chart-qtrend');
+    if (!container) return;
+    const pts = QRUNS.map((r, k) => ({ r: r, k: k })).filter(o => o.r.avgDev != null && !o.r.isTest);
+    if (!pts.length) { emptyChart(container, 'אין עדיין ריצות איכות עם יעד קצב'); return; }
+    const p = getChartPalette();
+    const D = chartDims(container), W = D.W, H = D.H;
+    const pad = { top: 18, right: 16, bottom: 34, left: 42 };
+    const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+    const vals = pts.map(o => o.r.avgDev);
+    const ext = Math.max(8, Math.ceil((Math.max.apply(null, vals.map(Math.abs)) + 2) / 4) * 4);
+    const getY = v => pad.top + plotH / 2 - (v / ext) * (plotH / 2);
+    const slot = plotW / pts.length, barW = Math.min(34, slot * 0.5);
+    let grid = '';
+    [-ext, -ext / 2, 0, ext / 2, ext].forEach(v => {
+      const y = getY(v);
+      grid += '<line x1="' + pad.left + '" y1="' + y + '" x2="' + (W - pad.right) + '" y2="' + y + '" stroke="' + p.grid + '" stroke-width="' + (v === 0 ? 1.6 : 1) + '"' + (v === 0 ? '' : ' stroke-dasharray="4 4"') + ' />' +
+        '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="' + p.muted + '" font-family="Space Mono" font-size="10.5">\u200E' + (v > 0 ? '+' : '') + Math.round(v) + '</text>';
+    });
+    const bandY1 = getY(Q_HIT), bandY2 = getY(-Q_HIT);
+    const band = '<rect x="' + pad.left + '" y="' + bandY1 + '" width="' + plotW + '" height="' + (bandY2 - bandY1) + '" fill="' + p.c2 + '" fill-opacity="0.14" />';
+    const strokeAttr = document.documentElement.getAttribute('data-style') === 'neubrutalist' ? 'stroke="#111111" stroke-width="2"' : 'stroke="none"';
+    const bars = pts.map((o, i) => {
+      const r = o.r, cx = pad.left + slot * i + slot / 2, y0 = getY(0), y1 = getY(r.avgDev);
+      const col = Math.abs(r.avgDev) <= Q_HIT ? p.c2 : Math.abs(r.avgDev) <= Q_NEAR ? p.c4 : p.trend;
+      const tip = fmtDM(r.date) + ' · שבוע ' + r.wi + ': ' + qDevText(r.avgDev) + ' מהיעד (' + formatPace(r.avgPace) + ' מול ' + formatPace(r.target) + ')';
+      return '<rect class="svg-bar" x="' + (cx - barW / 2) + '" y="' + Math.min(y0, y1) + '" width="' + barW + '" height="' + Math.max(2, Math.abs(y1 - y0)) + '" rx="' + p.barRadius + '" fill="' + col + '" ' + strokeAttr +
+        ' data-act="qrun:' + o.k + '" tabindex="0" role="button" data-tip="' + tip + '"' + (o.k === Q_SEL ? ' opacity="1"' : ' opacity="0.78"') + ' />' +
+        '<text x="' + cx + '" y="' + (H - 12) + '" text-anchor="middle" fill="' + (o.k === Q_SEL ? p.ink : p.muted) + '" font-family="Space Mono" font-size="10" font-weight="' + (o.k === Q_SEL ? 700 : 400) + '">' + fmtDM(r.date) + '</text>';
+    }).join('');
+    container.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto overflow-visible" dir="ltr">' + grid + band + bars + '</svg>';
+  }
+
+  function selectQualityRun(k) {
+    if (!QRUNS[k]) return;
+    Q_SEL = k;
+    const body = document.getElementById('quality-body');
+    if (!body) return;
+    body.innerHTML = qualityBodyHtml();
+    renderQualityChart();
+    renderQualityTrendChart();
+    bindTooltips();
+    const sec = document.getElementById('quality-section');
+    if (sec && sec.scrollIntoView) { const r = sec.getBoundingClientRect(); if (r.top < 0) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
 
   /* ========================================================================
@@ -2681,6 +3042,7 @@
     else if (p[0] === 'week') showWeekDetail(+p[1]);
     else if (p[0] === 'kind') showKindDetail(+p[1], p[2]);
     else if (p[0] === 'race') showRaceDetail();
+    else if (p[0] === 'qrun') selectQualityRun(+p[1]);
   }
   document.addEventListener('click', e => {
     const el = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -3017,6 +3379,9 @@
         nextCard +
       '</section>' +
 
+      /* QUALITY */
+      buildQualitySection() +
+
       /* CHARTS */
       '<section class="space-y-3">' +
         '<h2 class="text-lg sm:text-xl font-black">מגמות וגרפים</h2>' +
@@ -3143,6 +3508,8 @@
       IS_DEMO = false;
       if (!rows.length) { rows = getDemoRows(); IS_DEMO = true; }
       LAST_ROWS = rows;
+      LAPS = IS_DEMO ? [] : await fetchLaps();
+      QRUNS = buildQualityRuns(LAPS); Q_SEL = QRUNS.length - 1;
       buildPage(rows, IS_DEMO);
       renderSyncStatus(rows, IS_DEMO ? null : await fetchLastSync(), IS_DEMO);
     } catch (err) {
