@@ -1298,6 +1298,7 @@
   let LAST_ROWS = [];
   let INSIGHTS_OPEN = false;
   let IS_DEMO = false;
+  let DATA_UID = null; // whose training data is shown: own id, or the athlete a viewer is linked to
 
   if (window.supabase && window.supabase.createClient) {
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -1750,7 +1751,7 @@
     const { data, error } = await sb
       .from('workout_rows')
       .select('*')
-      .eq('user_id', SESSION.user.id)
+      .eq('user_id', DATA_UID)
       .order('ts', { ascending: true });
     if (error) throw new Error(error.message);
     return data || [];
@@ -1758,7 +1759,7 @@
 
   async function fetchLaps() {
     try {
-      const { data, error } = await sb.from('workout_laps').select('*').eq('user_id', SESSION.user.id).order('workout_ts', { ascending: true }).order('lap_index', { ascending: true });
+      const { data, error } = await sb.from('workout_laps').select('*').eq('user_id', DATA_UID).order('workout_ts', { ascending: true }).order('lap_index', { ascending: true });
       if (error) throw new Error(error.message);
       return data || [];
     } catch (e) { console.warn('laps', e); return []; }
@@ -1770,7 +1771,7 @@
       const { data, error } = await sb
         .from('sync_log')
         .select('synced_at')
-        .eq('user_id', SESSION.user.id)
+        .eq('user_id', DATA_UID)
         .order('synced_at', { ascending: false })
         .limit(1);
       if (error || !data || !data.length) return null;
@@ -3497,6 +3498,14 @@
           : 'נרשמת בהצלחה עם ' + prof.email + '. מנהל המערכת צריך לאשר את החשבון לפני הכניסה הראשונה.';
       showScreen('pending');
       return;
+    }
+
+    DATA_UID = session.user.id;
+    if (prof.role === 'coach') {
+      try {
+        const { data: links } = await sb.from('coach_athletes').select('athlete_id').eq('coach_id', session.user.id).eq('status', 'active').limit(1);
+        if (links && links.length) DATA_UID = links[0].athlete_id;
+      } catch (e) { console.warn('viewer link', e); }
     }
 
     if (prof.theme_id && STYLE_IDS.includes(prof.theme_id)) applyDesignStyle(prof.theme_id);
