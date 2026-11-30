@@ -1021,6 +1021,33 @@
       width: 100%; text-align: right; padding: 0.7rem 0.85rem; color: inherit; font-family: inherit;
     }
 
+
+    /* AI coach chat */
+    #chat-fab {
+      position: fixed; left: 1rem; bottom: 1rem; z-index: 90;
+      display: none; align-items: center; gap: 0.4rem;
+      padding: 0.75rem 1.05rem; border-radius: 999px; border: none; cursor: pointer;
+      background: var(--accent); color: var(--accent-fg);
+      font-family: inherit; font-weight: 800; font-size: 0.9rem;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+      transition: transform 0.15s ease;
+    }
+    #chat-fab:hover { transform: translateY(-2px); }
+    #chat-modal .modal-box { display: flex; flex-direction: column; height: min(720px, 88vh); max-height: 88vh; overflow: hidden; }
+    #chat-log { flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.6rem; }
+    .chat-msg { max-width: 88%; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); font-size: 0.9rem; line-height: 1.55; word-wrap: break-word; }
+    .chat-msg.user { align-self: flex-start; background: var(--accent); color: var(--accent-fg); }
+    .chat-msg.assistant { align-self: flex-end; background: var(--surface-2); border: 1px solid var(--border-color); }
+    .chat-msg.error { align-self: center; background: transparent; color: var(--warn, #b45309); font-size: 0.82rem; text-align: center; }
+    .chat-msg ul { margin: 0.25rem 0; padding-right: 1.1rem; list-style: disc; }
+    .chat-typing span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: var(--muted); animation: chatDot 1s infinite ease-in-out; }
+    .chat-typing span:nth-child(2) { animation-delay: 0.15s; } .chat-typing span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes chatDot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+    .chat-chip { border: 1px solid var(--border-color); background: var(--surface-2); color: var(--ink); border-radius: 999px; padding: 0.35rem 0.75rem; font-size: 0.78rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .chat-chip:hover { border-color: var(--accent); }
+    #chat-input { flex: 1; resize: none; min-height: 44px; max-height: 140px; padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--surface-2); color: var(--ink); font-family: inherit; font-size: 0.92rem; }
+    #chat-input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+
     @media (max-width: 640px) {
       .switcher-bar .ds-btn, .switcher-bar .style-pill { font-size: 0.72rem; }
       .ds-table { min-width: 660px; }
@@ -1149,6 +1176,32 @@
         <button id="close-online-modal-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs">✕ סגור</button>
       </div>
       <div id="online-list" class="space-y-2"></div>
+    </div>
+  </div>
+
+
+  <!-- ========================================================================
+       AI COACH CHAT (Supabase Edge Function "coach-chat" → Claude)
+       ======================================================================== -->
+  <button id="chat-fab" type="button" aria-label="צ׳אט עם המאמן">💬 <span>שאל את המאמן</span></button>
+  <div id="chat-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="chat-modal-title">
+    <div class="modal-box max-w-xl">
+      <div class="flex items-start justify-between gap-3 p-4" style="border-bottom: 1px solid var(--border-color);">
+        <div>
+          <h2 id="chat-modal-title" class="text-lg font-black">🤖 המאמן החכם</h2>
+          <p class="text-xs mt-0.5" style="color: var(--muted);">מכיר את התוכנית, היעד והאימונים מגרמין. לא תחליף לייעוץ רפואי.</p>
+        </div>
+        <div class="flex gap-1.5 shrink-0">
+          <button id="chat-clear-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs" title="שיחה חדשה">🗑️ חדשה</button>
+          <button id="chat-close-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs">✕</button>
+        </div>
+      </div>
+      <div id="chat-log"></div>
+      <div id="chat-chips" class="flex flex-wrap gap-1.5 px-4 pb-2"></div>
+      <form id="chat-form" class="flex items-end gap-2 p-3" style="border-top: 1px solid var(--border-color);">
+        <textarea id="chat-input" rows="1" placeholder="למשל: מה האימון הבא שלי ובאיזה קצב?" maxlength="2000"></textarea>
+        <button id="chat-send-btn" type="submit" class="ds-btn ds-btn-primary px-4 py-2.5 text-sm font-bold">שלח</button>
+      </form>
     </div>
   </div>
 
@@ -3556,6 +3609,121 @@
     }
   }
 
+
+  /* ========================================================================
+     AI COACH CHAT — talks to Supabase Edge Function "coach-chat" (Claude).
+     The API key lives only on the server; workouts are read there with RLS.
+     ======================================================================== */
+  const CHAT_SUGGESTIONS = [
+    'מה האימון הבא שלי ובאיזה קצב?',
+    'איך השבוע שלי לעומת התוכנית?',
+    'פספסתי אימון — מה עדיף לעשות?',
+    'אני עייף היום, להוריד עצימות?',
+    'למה אימון האיכות השבוע בנוי ככה?'
+  ];
+  let CHAT = [];
+  let CHAT_BUSY = false;
+
+  function chatKey() { return 'sahar-tracker-chat-v1-' + (SESSION ? SESSION.user.id : 'anon'); }
+  function chatLoad() {
+    try { const raw = localStorage.getItem(chatKey()); CHAT = raw ? JSON.parse(raw) : []; } catch (e) { CHAT = []; }
+    if (!Array.isArray(CHAT)) CHAT = [];
+  }
+  function chatSave() { try { localStorage.setItem(chatKey(), JSON.stringify(CHAT.slice(-40))); } catch (e) {} }
+
+  // Minimal, safe markdown: escape first, then **bold**, bullet lines, line breaks
+  function chatMd(text) {
+    const lines = escHtml(text).split('\n');
+    let html = '', inList = false;
+    lines.forEach(line => {
+      const m = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/);
+      if (m) { if (!inList) { html += '<ul>'; inList = true; } html += '<li>' + m[1] + '</li>'; return; }
+      if (inList) { html += '</ul>'; inList = false; }
+      html += line.trim() ? line + '<br>' : '<br>';
+    });
+    if (inList) html += '</ul>';
+    return html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(<br>){3,}/g, '<br><br>').replace(/<br>$/, '');
+  }
+
+  function chatRender(extra) {
+    const log = document.getElementById('chat-log');
+    let html = '';
+    if (!CHAT.length) {
+      html += '<div class="chat-msg assistant">היי! 👋 אני המאמן שלך. אני רואה את תוכנית 16 השבועות, את היעד ואת האימונים מגרמין. אפשר לשאול אותי על האימון הבא, קצבים, מה לעשות אם פספסת אימון או איך אתה מתקדם.</div>';
+    }
+    CHAT.forEach(m => { html += '<div class="chat-msg ' + m.role + '">' + (m.role === 'assistant' ? chatMd(m.content) : escHtml(m.content).replace(/\n/g, '<br>')) + '</div>'; });
+    if (extra) html += extra;
+    log.innerHTML = html;
+    log.scrollTop = log.scrollHeight;
+    document.getElementById('chat-chips').innerHTML = CHAT.length ? '' :
+      CHAT_SUGGESTIONS.map(q => '<button type="button" class="chat-chip">' + escHtml(q) + '</button>').join('');
+  }
+
+  async function chatErrorText(error) {
+    let code = '';
+    try { if (error && error.context && error.context.json) code = (await error.context.json()).error || ''; } catch (e) {}
+    if (code === 'not_configured') return '⚙️ הסוכן עוד לא הופעל: צריך להוסיף מפתח ANTHROPIC_API_KEY בהגדרות ה-Edge Functions ב-Supabase.';
+    if (code === 'unauthorized') return '🔒 פג תוקף ההתחברות. רענן את הדף ונסה שוב.';
+    if (code === 'not_approved') return '🔒 החשבון עדיין לא מאושר לשימוש בסוכן.';
+    if (code === 'llm_error') return '⚠️ שירות ה-AI החזיר שגיאה (אולי המפתח לא תקין או שנגמרה המכסה). נסה שוב בעוד רגע.';
+    return '⚠️ לא הצלחתי לקבל תשובה. בדוק חיבור לאינטרנט ונסה שוב.';
+  }
+
+  async function chatSend(text) {
+    text = (text || '').trim();
+    if (!text || CHAT_BUSY || !sb) return;
+    CHAT_BUSY = true;
+    const input = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('chat-send-btn');
+    input.value = ''; input.style.height = '';
+    sendBtn.disabled = true;
+    CHAT.push({ role: 'user', content: text });
+    chatSave();
+    chatRender('<div class="chat-msg assistant chat-typing"><span></span><span></span><span></span></div>');
+    try {
+      const { data, error } = await sb.functions.invoke('coach-chat', {
+        body: { messages: CHAT.slice(-20), plan: PLAN, goal: IS_VIEWER ? null : getActiveGoal() }
+      });
+      if (error) throw error;
+      CHAT.push({ role: 'assistant', content: (data && data.reply) || 'לא התקבלה תשובה.' });
+      chatSave();
+      chatRender();
+    } catch (err) {
+      console.warn('coach-chat', err);
+      CHAT.pop(); chatSave();      // let the user resend the same question
+      input.value = text;
+      chatRender('<div class="chat-msg error">' + escHtml(await chatErrorText(err)) + '</div>');
+    } finally {
+      CHAT_BUSY = false;
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  function initChat() {
+    if (!sb || !SESSION || !PROFILE) return;
+    const fab = document.getElementById('chat-fab');
+    const modal = document.getElementById('chat-modal');
+    const input = document.getElementById('chat-input');
+    chatLoad();
+    fab.style.display = 'inline-flex';
+    const open = () => { chatRender(); modal.classList.add('open'); setTimeout(() => input.focus(), 50); };
+    const close = () => modal.classList.remove('open');
+    fab.addEventListener('click', open);
+    document.getElementById('chat-close-btn').addEventListener('click', close);
+    modal.addEventListener('click', e => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    document.getElementById('chat-clear-btn').addEventListener('click', () => { CHAT = []; chatSave(); chatRender(); });
+    document.getElementById('chat-chips').addEventListener('click', e => {
+      const b = e.target.closest('.chat-chip'); if (b) chatSend(b.textContent);
+    });
+    document.getElementById('chat-form').addEventListener('submit', e => { e.preventDefault(); chatSend(input.value); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chatSend(input.value); }
+    });
+    input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; });
+  }
+
   /* ========================================================================
      13. INIT
      ======================================================================== */
@@ -3618,6 +3786,7 @@
     document.getElementById('signout-btn').style.display = '';
     showScreen('app');
     startPresence();
+    initChat();
 
     try {
       let rows = await fetchRows();
