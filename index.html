@@ -1192,6 +1192,7 @@
           <p class="text-xs mt-0.5" style="color: var(--muted);">מכיר את התוכנית, היעד והאימונים מגרמין. לא תחליף לייעוץ רפואי.</p>
         </div>
         <div class="flex gap-1.5 shrink-0">
+          <button id="chat-claude-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs" title="מעתיק סיכום אימונים ופותח את Claude (בלי חיוב API)">↗ פתח ב-Claude</button>
           <button id="chat-clear-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs" title="שיחה חדשה">🗑️ חדשה</button>
           <button id="chat-close-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs">✕</button>
         </div>
@@ -3683,7 +3684,7 @@
     chatRender('<div class="chat-msg assistant chat-typing"><span></span><span></span><span></span></div>');
     try {
       const { data, error } = await sb.functions.invoke('coach-chat', {
-        body: { messages: CHAT.slice(-20), plan: PLAN, goal: IS_VIEWER ? null : getActiveGoal() }
+        body: { messages: CHAT.slice(-6), plan: PLAN, goal: IS_VIEWER ? null : getActiveGoal() }
       });
       if (error) throw error;
       CHAT.push({ role: 'assistant', content: (data && data.reply) || 'לא התקבלה תשובה.' });
@@ -3701,6 +3702,33 @@
     }
   }
 
+  // "Open in Claude": copies a short training summary + the question to the clipboard and opens claude.ai,
+  // so the answer comes from the user's Claude plan (no API cost). Nothing is sent to any server by this button.
+  async function chatOpenInClaude() {
+    const input = document.getElementById('chat-input');
+    const lastUser = [...CHAT].reverse().find(m => m.role === 'user');
+    const question = (input.value || '').trim() || (lastUser ? lastUser.content : '') || 'מה האימון הבא שלי ובאיזה קצב?';
+    const since = Date.now() - 21 * 86400000;
+    const fmt = ts => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ts));
+    const recent = (LAST_ROWS || []).filter(r => r && r.ts && new Date(r.ts).getTime() >= since)
+      .sort((a, b) => new Date(a.ts) - new Date(b.ts))
+      .map(r => [fmt(r.ts), r.type, r.distance_km ?? '', r.pace_avg ?? '', r.avg_hr ?? '', r.rhr ?? ''].join(','));
+    const wk = getCurrentWeekIndex();
+    const goal = getActiveGoal();
+    const text = 'אני מתאמן לחצי מרתון לפי תוכנית של 16 שבועות. ענה בעברית, קצר וברור, ואל תיתן אבחנות רפואיות.\n' +
+      'היום: ' + fmt(Date.now()) + ' · שבוע ' + wk + ' מתוך 15 בתוכנית.\n' +
+      'יעד: ' + JSON.stringify(goal || null) + '\n' +
+      'שבוע נוכחי בתוכנית: ' + JSON.stringify(PLAN[wk] || null) + '\n' +
+      'אימונים מ-3 השבועות האחרונים (תאריך,סוג,ק״מ,קצב,דופק ממוצע,דופק מנוחה):\n' + recent.join('\n') + '\n\n' +
+      'השאלה שלי: ' + question;
+    let copied = true;
+    try { await navigator.clipboard.writeText(text); } catch (e) { copied = false; }
+    window.open('https://claude.ai/new', '_blank', 'noopener');
+    chatRender('<div class="chat-msg error">' + (copied
+      ? 'הסיכום והשאלה הועתקו. הדבק אותם (Ctrl+V) בשיחה החדשה ב-Claude.'
+      : 'לא הצלחתי להעתיק אוטומטית. פתחתי את Claude, אפשר לשאול אותו שם ישירות.') + '</div>');
+  }
+
   function initChat() {
     // Viewers only view: no chat with the coach agent (decision 1.12.2026). Also blocked server-side.
     if (!sb || !SESSION || !PROFILE || IS_VIEWER || PROFILE.role === 'coach') return;
@@ -3716,6 +3744,7 @@
     modal.addEventListener('click', e => { if (e.target === modal) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     document.getElementById('chat-clear-btn').addEventListener('click', () => { CHAT = []; chatSave(); chatRender(); });
+    document.getElementById('chat-claude-btn').addEventListener('click', chatOpenInClaude);
     document.getElementById('chat-chips').addEventListener('click', e => {
       const b = e.target.closest('.chat-chip'); if (b) chatSend(b.textContent);
     });
