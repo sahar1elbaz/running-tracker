@@ -1047,6 +1047,14 @@
     .chat-chip:hover { border-color: var(--accent); }
     #chat-input { flex: 1; resize: none; min-height: 44px; max-height: 140px; padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--surface-2); color: var(--ink); font-family: inherit; font-size: 0.92rem; }
     #chat-input:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+    .chat-hist-item { display: flex; align-items: stretch; gap: 0.4rem; }
+    .chat-hist-open { flex: 1; min-width: 0; text-align: right; padding: 0.55rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--surface-2); color: var(--ink); font-family: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 0.15rem; }
+    .chat-hist-open:hover { border-color: var(--accent); }
+    .chat-hist-title { font-size: 0.88rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-hist-meta { font-size: 0.74rem; color: var(--muted); }
+    .chat-hist-del { border: 1px solid var(--border-color); background: var(--surface-2); border-radius: var(--radius-sm); padding: 0 0.6rem; cursor: pointer; font-size: 0.9rem; }
+    .chat-hist-del:hover { border-color: var(--warn, #b45309); }
+    .chat-hist-note { align-self: center; color: var(--muted); font-size: 0.82rem; text-align: center; }
 
     @media (max-width: 640px) {
       .switcher-bar .ds-btn, .switcher-bar .style-pill { font-size: 0.72rem; }
@@ -1191,9 +1199,10 @@
           <h2 id="chat-modal-title" class="text-lg font-black">🤖 המאמן החכם</h2>
           <p class="text-xs mt-0.5" style="color: var(--muted);">מכיר את התוכנית, היעד והאימונים מגרמין. לא תחליף לייעוץ רפואי.</p>
         </div>
-        <div class="flex gap-1.5 shrink-0">
+        <div class="flex flex-wrap justify-end gap-1.5 shrink-0">
           <button id="chat-claude-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs" title="מעתיק סיכום אימונים ופותח את Claude (בלי חיוב API)">↗ פתח ב-Claude</button>
-          <button id="chat-clear-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs" title="שיחה חדשה">🗑️ חדשה</button>
+          <button id="chat-history-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs" title="שיחות קודמות">📜 קודמות</button>
+          <button id="chat-clear-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs" title="שיחה חדשה (השיחה הנוכחית נשארת ב„שיחות קודמות”)">➕ חדשה</button>
           <button id="chat-close-btn" class="ds-btn ds-btn-secondary px-3 py-1 text-xs">✕</button>
         </div>
       </div>
@@ -3624,13 +3633,131 @@
   ];
   let CHAT = [];
   let CHAT_BUSY = false;
+  let CHAT_CONV = null;     // id of the open conversation (uuid); created on the first message
+  let CHAT_VIEW = 'chat';   // 'chat' | 'list' (past conversations)
+  let CHAT_LIST = null;     // null = loading, 'error', or an array of conversations
 
-  function chatKey() { return 'sahar-tracker-chat-v1-' + (SESSION ? SESSION.user.id : 'anon'); }
+  // Messages are saved raw to public.coach_chat_messages (own rows only, RLS). localStorage is just a fast local copy.
+  function chatUid() { return SESSION ? SESSION.user.id : 'anon'; }
+  function chatKey() { return 'sahar-tracker-chat-v1-' + chatUid(); }
+  function chatConvKey() { return 'sahar-tracker-chat-conv-v1-' + chatUid(); }
+  function chatMigKey() { return 'sahar-tracker-chat-migrated-v1-' + chatUid(); }
+  function chatUuid() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  }
   function chatLoad() {
     try { const raw = localStorage.getItem(chatKey()); CHAT = raw ? JSON.parse(raw) : []; } catch (e) { CHAT = []; }
     if (!Array.isArray(CHAT)) CHAT = [];
+    try { CHAT_CONV = localStorage.getItem(chatConvKey()) || null; } catch (e) { CHAT_CONV = null; }
   }
-  function chatSave() { try { localStorage.setItem(chatKey(), JSON.stringify(CHAT.slice(-40))); } catch (e) {} }
+  function chatSave() {
+    try {
+      localStorage.setItem(chatKey(), JSON.stringify(CHAT.slice(-40)));
+      if (CHAT_CONV) localStorage.setItem(chatConvKey(), CHAT_CONV); else localStorage.removeItem(chatConvKey());
+    } catch (e) {}
+  }
+
+  async function chatDbInsert(rows) {
+    if (!sb || !SESSION || !rows.length) return false;
+    try {
+      const { error } = await sb.from('coach_chat_messages').insert(rows);
+      if (error) throw error;
+      return true;
+    } catch (e) { console.warn('coach_chat_messages insert', e); return false; }
+  }
+  async function chatDbLoadConv(id) {
+    try {
+      const { data, error } = await sb.from('coach_chat_messages').select('role, content')
+        .eq('conversation_id', id).order('created_at', { ascending: true }).limit(400);
+      if (error) throw error;
+      return (data || []).map(r => ({ role: r.role, content: r.content }));
+    } catch (e) { console.warn('coach_chat_messages load', e); return null; }
+  }
+
+  // Runs when the chat starts: moves a conversation that only exists in this browser into the DB (once),
+  // then opens the latest saved conversation, so every device shows the same one.
+  async function chatSync() {
+    if (!sb || !SESSION || CHAT_BUSY) return;
+    try {
+      if (!localStorage.getItem(chatMigKey()) && CHAT.length) {
+        const convId = CHAT_CONV || chatUuid();
+        const base = Date.now() - CHAT.length * 1000;
+        const ok = await chatDbInsert(CHAT.map((m, i) => ({
+          conversation_id: convId, role: m.role, content: m.content, created_at: new Date(base + i * 1000).toISOString()
+        })));
+        if (!ok) return;
+        CHAT_CONV = convId; chatSave();
+      }
+      try { localStorage.setItem(chatMigKey(), '1'); } catch (e) {}
+      const { data: last, error } = await sb.from('coach_chat_messages').select('conversation_id')
+        .order('created_at', { ascending: false }).limit(1);
+      if (error) throw error;
+      if (!last || !last.length || CHAT_BUSY) return;
+      const msgs = await chatDbLoadConv(last[0].conversation_id);
+      if (!msgs || CHAT_BUSY) return;
+      CHAT = msgs; CHAT_CONV = last[0].conversation_id; chatSave();
+      if (CHAT_VIEW === 'chat' && document.getElementById('chat-modal').classList.contains('open')) chatRender();
+    } catch (e) { console.warn('chatSync', e); }
+  }
+
+  function chatNew() {
+    CHAT = []; CHAT_CONV = null; CHAT_VIEW = 'chat'; chatSave(); chatRender();
+  }
+
+  async function chatShowList() {
+    CHAT_VIEW = 'list'; CHAT_LIST = null; chatRender();
+    try {
+      const { data, error } = await sb.from('coach_chat_messages').select('conversation_id, role, content, created_at')
+        .order('created_at', { ascending: false }).limit(1000);
+      if (error) throw error;
+      const map = new Map();
+      (data || []).forEach(r => {       // newest first, so the last user message seen per conversation is its first question
+        let c = map.get(r.conversation_id);
+        if (!c) { c = { id: r.conversation_id, last: r.created_at, title: '', n: 0 }; map.set(r.conversation_id, c); }
+        c.n++;
+        if (r.role === 'user') c.title = r.content;
+      });
+      CHAT_LIST = Array.from(map.values());
+    } catch (e) { console.warn('chat list', e); CHAT_LIST = 'error'; }
+    if (CHAT_VIEW === 'list') chatRender();
+  }
+
+  async function chatOpenConv(id) {
+    const msgs = await chatDbLoadConv(id);
+    if (!msgs) { chatRender('<div class="chat-msg error">⚠️ לא הצלחתי לפתוח את השיחה. נסה שוב.</div>'); return; }
+    CHAT = msgs; CHAT_CONV = id; CHAT_VIEW = 'chat'; chatSave(); chatRender();
+  }
+
+  async function chatDeleteConv(id) {
+    if (!confirm('למחוק את השיחה הזאת לצמיתות? אי אפשר לשחזר.')) return;
+    try {
+      const { error } = await sb.from('coach_chat_messages').delete().eq('conversation_id', id);
+      if (error) throw error;
+    } catch (e) {
+      console.warn('chat delete', e);
+      chatRender('<div class="chat-msg error">⚠️ המחיקה נכשלה. נסה שוב.</div>');
+      return;
+    }
+    if (id === CHAT_CONV) { CHAT = []; CHAT_CONV = null; chatSave(); }
+    if (Array.isArray(CHAT_LIST)) CHAT_LIST = CHAT_LIST.filter(c => c.id !== id);
+    chatRender();
+  }
+
+  function chatListHtml() {
+    const back = '<button type="button" class="ds-btn ds-btn-secondary px-3 py-1 text-xs chat-hist-back" style="align-self:flex-start;">← חזרה לשיחה</button>';
+    if (CHAT_LIST === null) return back + '<div class="chat-hist-note">טוען שיחות…</div>';
+    if (CHAT_LIST === 'error') return back + '<div class="chat-msg error">⚠️ לא הצלחתי לטעון את השיחות. נסה שוב.</div>';
+    if (!CHAT_LIST.length) return back + '<div class="chat-hist-note">עוד אין שיחות שמורות. כל שיחה חדשה נשמרת כאן אוטומטית.</div>';
+    const fmt = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return back + CHAT_LIST.map(c => {
+      const title = escHtml((c.title || 'שיחה').replace(/\s+/g, ' ').slice(0, 70));
+      const meta = fmt.format(new Date(c.last)) + ' · ' + c.n + ' הודעות' + (c.id === CHAT_CONV ? ' · פתוחה' : '');
+      return '<div class="chat-hist-item"><button type="button" class="chat-hist-open" data-id="' + escHtml(c.id) + '">' +
+        '<span class="chat-hist-title">' + title + '</span><span class="chat-hist-meta">' + meta + '</span></button>' +
+        '<button type="button" class="chat-hist-del" data-id="' + escHtml(c.id) + '" title="מחק שיחה" aria-label="מחק שיחה">🗑️</button></div>';
+    }).join('');
+  }
 
   // Minimal, safe markdown: escape first, then **bold**, bullet lines, line breaks
   function chatMd(text) {
@@ -3648,6 +3775,11 @@
 
   function chatRender(extra) {
     const log = document.getElementById('chat-log');
+    if (CHAT_VIEW === 'list') {
+      log.innerHTML = chatListHtml() + (extra || '');
+      document.getElementById('chat-chips').innerHTML = '';
+      return;
+    }
     let html = '';
     if (!CHAT.length) {
       html += '<div class="chat-msg assistant">היי! 👋 אני המאמן שלך. אני רואה את תוכנית 16 השבועות, את היעד ואת האימונים מגרמין. אפשר לשאול אותי על האימון הבא, קצבים, מה לעשות אם פספסת אימון או איך אתה מתקדם.</div>';
@@ -3675,6 +3807,7 @@
     text = (text || '').trim();
     if (!text || CHAT_BUSY || !sb) return;
     CHAT_BUSY = true;
+    CHAT_VIEW = 'chat';
     const input = document.getElementById('chat-input');
     const sendBtn = document.getElementById('chat-send-btn');
     input.value = ''; input.style.height = '';
@@ -3687,9 +3820,16 @@
         body: { messages: CHAT.slice(-6), plan: PLAN, goal: IS_VIEWER ? null : getActiveGoal() }
       });
       if (error) throw error;
-      CHAT.push({ role: 'assistant', content: (data && data.reply) || 'לא התקבלה תשובה.' });
+      const reply = (data && data.reply) || 'לא התקבלה תשובה.';
+      CHAT.push({ role: 'assistant', content: reply });
+      if (!CHAT_CONV) CHAT_CONV = chatUuid();
       chatSave();
       chatRender();
+      const t = Date.now();   // save the question and the answer as raw rows (fire and forget; failure only logs)
+      chatDbInsert([
+        { conversation_id: CHAT_CONV, role: 'user', content: text, created_at: new Date(t).toISOString() },
+        { conversation_id: CHAT_CONV, role: 'assistant', content: reply, created_at: new Date(t + 1).toISOString() }
+      ]);
     } catch (err) {
       console.warn('coach-chat', err);
       CHAT.pop(); chatSave();      // let the user resend the same question
@@ -3737,13 +3877,28 @@
     const input = document.getElementById('chat-input');
     chatLoad();
     fab.style.display = 'inline-flex';
-    const open = () => { chatRender(); modal.classList.add('open'); setTimeout(() => input.focus(), 50); };
+    const open = () => {
+      CHAT_VIEW = 'chat'; chatRender(); modal.classList.add('open');
+      if (!CHAT.length) chatSync();     // empty here? check whether the DB has a conversation from another device
+      setTimeout(() => input.focus(), 50);
+    };
     const close = () => modal.classList.remove('open');
     fab.addEventListener('click', open);
     document.getElementById('chat-close-btn').addEventListener('click', close);
     modal.addEventListener('click', e => { if (e.target === modal) close(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-    document.getElementById('chat-clear-btn').addEventListener('click', () => { CHAT = []; chatSave(); chatRender(); });
+    document.getElementById('chat-clear-btn').addEventListener('click', chatNew);
+    document.getElementById('chat-history-btn').addEventListener('click', () => {
+      if (CHAT_VIEW === 'list') { CHAT_VIEW = 'chat'; chatRender(); } else chatShowList();
+    });
+    document.getElementById('chat-log').addEventListener('click', e => {
+      const openBtn = e.target.closest('.chat-hist-open');
+      const delBtn = e.target.closest('.chat-hist-del');
+      if (openBtn) chatOpenConv(openBtn.dataset.id);
+      else if (delBtn) chatDeleteConv(delBtn.dataset.id);
+      else if (e.target.closest('.chat-hist-back')) { CHAT_VIEW = 'chat'; chatRender(); }
+    });
+    chatSync();
     document.getElementById('chat-claude-btn').addEventListener('click', chatOpenInClaude);
     document.getElementById('chat-chips').addEventListener('click', e => {
       const b = e.target.closest('.chat-chip'); if (b) chatSend(b.textContent);
