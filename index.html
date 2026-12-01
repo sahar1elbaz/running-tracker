@@ -3665,6 +3665,7 @@
     if (code === 'not_configured') return '⚙️ הסוכן עוד לא הופעל: צריך להוסיף מפתח ANTHROPIC_API_KEY בהגדרות ה-Edge Functions ב-Supabase.';
     if (code === 'unauthorized') return '🔒 פג תוקף ההתחברות. רענן את הדף ונסה שוב.';
     if (code === 'not_approved') return '🔒 החשבון עדיין לא מאושר לשימוש בסוכן.';
+    if (code === 'viewer_read_only') return '🔒 צופים יכולים רק לצפות. הצ׳אט עם המאמן אינו זמין לצופים.';
     if (code === 'llm_error') return '⚠️ שירות ה-AI החזיר שגיאה (אולי המפתח לא תקין או שנגמרה המכסה). נסה שוב בעוד רגע.';
     return '⚠️ לא הצלחתי לקבל תשובה. בדוק חיבור לאינטרנט ונסה שוב.';
   }
@@ -3701,7 +3702,8 @@
   }
 
   function initChat() {
-    if (!sb || !SESSION || !PROFILE) return;
+    // Viewers only view: no chat with the coach agent (decision 1.12.2026). Also blocked server-side.
+    if (!sb || !SESSION || !PROFILE || IS_VIEWER || PROFILE.role === 'coach') return;
     const fab = document.getElementById('chat-fab');
     const modal = document.getElementById('chat-modal');
     const input = document.getElementById('chat-input');

@@ -49,6 +49,8 @@ Deno.serve(async (req) => {
 
   const { data: prof } = await sb.from("profiles").select("full_name, role, approval_status").eq("id", uid).maybeSingle();
   if (!prof || prof.approval_status !== "approved") return json({ error: "not_approved" }, 403);
+  // Viewers (role coach, linked read-only to an athlete) may only view — no agent (decision 1.12.2026).
+  if (prof.role === "coach") return json({ error: "viewer_read_only" }, 403);
 
   let body: any;
   try { body = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
@@ -60,12 +62,8 @@ Deno.serve(async (req) => {
   while (messages.length && messages[0].role !== "user") messages.shift();
   if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "no_question" }, 400);
 
-  // Whose data: own, or (for a coach/viewer) the linked athlete — same rule as the site.
-  let dataUid = uid;
-  if (prof.role === "coach") {
-    const { data: links } = await sb.from("coach_athletes").select("athlete_id").eq("coach_id", uid).eq("status", "active").limit(1);
-    if (links && links.length) dataUid = links[0].athlete_id;
-  }
+  // Only the athlete's own data (viewers are refused above).
+  const dataUid = uid;
 
   const since = new Date(Date.now() - 150 * 86400000).toISOString();
   const [{ data: rows }, { data: laps }, { data: sync }] = await Promise.all([
@@ -84,7 +82,6 @@ Deno.serve(async (req) => {
 
   const plan = JSON.stringify(body?.plan ?? null).slice(0, 12000);
   const goal = JSON.stringify(body?.goal ?? null).slice(0, 2000);
-  const isViewer = dataUid !== uid;
 
   const system = `אתה מאמן ריצה מקצועי ותומך שמשולב באתר מעקב האימונים של הרץ. המטרה: לעזור לו להבין את תוכנית האימונים, לתת המלצות מעשיות ולהבהיר שאלות.
 
@@ -95,7 +92,6 @@ Deno.serve(async (req) => {
 - סוגי אימון: running_easy = ריצה קלה, running_quality = אימון איכות, running_long = ריצה ארוכה, crossfit = קרוספיט.
 - כשאתה ממליץ לשנות את התוכנית (להזיז, לקצר, לדלג, להחליף), הסבר בקצרה למה, ושמור על עקרונות: עלייה הדרגתית בנפח, ריצות קלות באמת קלות, התאוששות בין אימונים קשים.
 - אינך רופא. על כאב חד, כאב שמחמיר, סחרחורת, כאב בחזה או פציעה — המלץ לעצור ולפנות לגורם רפואי / פיזיותרפיסט, ואל תיתן אבחנה.
-${isViewer ? "- המשתמש הוא צופה/מאמן שמסתכל על הנתונים של הרץ, לא הרץ עצמו.\n" : ""}
 היום: ${ilDate()} (שעון ישראל).
 שם המשתמש: ${prof.full_name || "לא ידוע"}.
 סנכרון אחרון עם גרמין: ${sync && sync.length ? fmtTs(sync[0].synced_at) : "לא ידוע"}.
