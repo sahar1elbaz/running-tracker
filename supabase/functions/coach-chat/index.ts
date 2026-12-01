@@ -27,8 +27,16 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
-  const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
-  if (!apiKey) return json({ error: "not_configured" }, 503);
+  // The secret is saved in Supabase as "ANTHROPIC_API_KEY (Running)".
+  // Also accept plain "ANTHROPIC_API_KEY" or any name that starts with it.
+  const env = Deno.env.toObject();
+  const keyName = ["ANTHROPIC_API_KEY (Running)", "ANTHROPIC_API_KEY"].find((k) => env[k])
+    || Object.keys(env).find((k) => k.toUpperCase().startsWith("ANTHROPIC_API_KEY") && env[k]);
+  const apiKey = keyName ? env[keyName].trim() : "";
+  if (!apiKey) {
+    console.error("no Anthropic key; env names seen:", Object.keys(env).filter((k) => /ANTHROPIC|CLAUDE/i.test(k)).join(", ") || "(none)");
+    return json({ error: "not_configured" }, 503);
+  }
 
   const auth = req.headers.get("Authorization") || "";
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
