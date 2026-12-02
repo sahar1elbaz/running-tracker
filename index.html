@@ -2972,9 +2972,9 @@
     if (type === 'ריצה ארוכה') {
       const kmMatch = desc.match(/(\d+) ק[״"]מ/);
       const km = kmMatch ? kmMatch[1] : '?';
-      return seg('חימום', '10 דק׳', 'קל') + arrow +
-             seg('ריצה', km + ' ק״מ', 'דופק &lt;145', true) + arrow +
-             seg('שחרור', '5 דק׳', 'קל');
+      return seg('חימום', '10 דק׳ ראשונות', 'קל') + arrow +
+             seg('ריצה כוללת', km + ' ק״מ', 'כולל חימום ושחרור · דופק &lt;145', true) + arrow +
+             seg('שחרור', '5 דק׳ אחרונות', 'קל');
     }
 
     if (type === 'ריצה קלה') {
@@ -3307,7 +3307,7 @@
             '<h2 class="text-xl sm:text-2xl font-black mt-1">' + next.type + ' — שבוע ' + next.week + '</h2>' +
           '</div>' +
           '<div class="flex flex-wrap gap-2">' +
-            '<span class="ds-chip text-xs link-date"' + actAttr('week:' + next.week) + '>📅 שבוע ' + (nextPlan ? nextPlan.dates : '') + '</span>' +
+            '<span class="ds-chip text-xs link-date"' + actAttr('week:' + next.week) + '>📅 שבוע ' + (nextPlan ? ltr(nextPlan.dates) : '') + '</span>' +
             '<span class="ds-chip text-xs"' + actAttr('kind:' + next.week + ':' + next.kind) + '>📋 ' + next.desc + '</span>' +
           '</div>' +
         '</div>' +
