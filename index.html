@@ -1958,13 +1958,50 @@
   function weekActualKm(rows) {
     return rows.filter(r => r.type !== 'crossfit' && r.distance_km).reduce((s, r) => s + r.distance_km, 0);
   }
-  function weekCompletions(rows) {
-    return {
-      quality: rows.some(r => r.type === 'running_quality'),
-      easy: rows.some(r => r.type === 'running_easy'),
-      long: rows.some(r => r.type === 'running_long'),
-      cf: rows.filter(r => r.type === 'crossfit').length
+  /* שיבוץ ריצות השבוע לתאים (איכות / קלה / ארוכה). בסיס: הסוג שנרשם (לפי יום בשבוע).
+     אם יש ריצה "עודפת" ותא אחר ריק (ריצות שהתחלפו), משבצים אותה לתא הריק. תצוגה בלבד, בלי כתיבה ל-DB. */
+  function runHasLaps(r) {
+    const d = ilDay(r.ts).getTime();
+    return LAPS.some(l => ilDay(l.workout_ts).getTime() === d);
+  }
+  function weekSlots(rows, wi) {
+    const pl = PLAN[wi] || {};
+    const slots = { quality: [], easy: [], long: [] };
+    const kindOf = { running_quality: 'quality', running_easy: 'easy', running_long: 'long' };
+    rows.filter(r => kindOf[r.type] && r.distance_km >= 2)
+      .sort((a, b) => new Date(a.ts) - new Date(b.ts))
+      .forEach(r => slots[kindOf[r.type]].push(r));
+    const surplus = [];
+    const keepBest = (arr, cmp) => { if (arr.length > 1) { arr.sort(cmp); surplus.push(...arr.splice(1)); } };
+    keepBest(slots.long, (a, b) => b.distance_km - a.distance_km);
+    keepBest(slots.quality, (a, b) => (runHasLaps(b) - runHasLaps(a)) || (paceToSeconds(a.pace_avg) - paceToSeconds(b.pace_avg)));
+    keepBest(slots.easy, (a, b) => new Date(a.ts) - new Date(b.ts));
+    const take = (pick) => {
+      const c = surplus.filter(pick.ok).sort(pick.cmp)[0];
+      if (!c) return null;
+      surplus.splice(surplus.indexOf(c), 1);
+      return c;
     };
+    if (!slots.long.length) {
+      const m = /(\d+(?:\.\d+)?)\s*ק״מ/.exec(pl.long || '');
+      const minKm = m ? parseFloat(m[1]) * 0.85 : 0;
+      const c = take({ ok: r => r.distance_km >= minKm, cmp: (a, b) => b.distance_km - a.distance_km });
+      if (c) slots.long.push(c);
+    }
+    if (!slots.quality.length && pl.qual) {
+      const c = take({ ok: () => true, cmp: (a, b) => (runHasLaps(b) - runHasLaps(a)) || (paceToSeconds(a.pace_avg) - paceToSeconds(b.pace_avg)) });
+      if (c) slots.quality.push(c);
+    }
+    if (!slots.easy.length) {
+      const c = take({ ok: () => true, cmp: (a, b) => new Date(a.ts) - new Date(b.ts) });
+      if (c) slots.easy.push(c);
+    }
+    slots.cf = rows.filter(r => r.type === 'crossfit');
+    return slots;
+  }
+  function weekCompletions(rows, wi) {
+    const sl = weekSlots(rows, wi);
+    return { quality: sl.quality.length > 0, easy: sl.easy.length > 0, long: sl.long.length > 0, cf: sl.cf.length };
   }
 
   function calcScore(allRows, byWeek, currentWeekIdx) {
@@ -3052,15 +3089,16 @@
     const pl = PLAN[wi], meta = KIND_META[kind];
     if (!pl || !meta) return;
     const st = weekState(wi);
-    const wRows = (groupByWeek(DETAIL_ROWS)[wi] || [])
-      .filter(r => r.type === meta.type).sort((a, b) => new Date(a.ts) - new Date(b.ts));
+    const allWeek = groupByWeek(DETAIL_ROWS)[wi] || [];
+    const wRows = (weekSlots(allWeek, wi)[kind] || []).slice().sort((a, b) => new Date(a.ts) - new Date(b.ts));
     const needed = kind === 'cf' ? pl.cf : 1;
     const done = kind === 'cf' ? wRows.length >= needed : wRows.length > 0;
     let status;
     if (st === 'future') status = '<span class="ds-chip">⏳ עדיין לא הגיע זמנו</span>';
     else if (done) status = '<span class="ds-chip ds-chip-success">✅ בוצע' + (kind === 'cf' ? ' (' + wRows.length + '/' + needed + ')' : '') + '</span>';
     else if (kind === 'cf' && wRows.length) status = '<span class="ds-chip ds-chip-warn">⏳ ' + wRows.length + '/' + needed + ' בוצעו</span>';
-    else status = '<span class="ds-chip ds-chip-danger">' + (st === 'current' ? '⏳ עוד לא בוצע' : '❌ לא בוצע') + '</span>';
+    else if (kind === 'quality' && !pl.qual) status = '<span class="ds-chip">לא מתוכנן</span>';
+    else status = '<span class="ds-chip ' + (st === 'past' ? 'ds-chip-danger' : '') + '">' + (st === 'past' ? '❌ לא בוצע' : '⏳ עוד לא בוצע') + '</span>';
     openDetail(meta.icon + ' ' + meta.label + ' — שבוע ' + wi,
       '<div class="ds-subbox p-4 space-y-2">' +
         '<div class="flex items-center justify-between gap-2 flex-wrap">' +
@@ -3068,7 +3106,8 @@
         '</div>' +
         '<p class="text-sm font-bold">' + plannedText(pl, kind) + '</p>' +
       '</div>' +
-      (wRows.length ? wRows.map(rowCard).join('')
+      (wRows.length ? wRows.map(r => (kind !== 'cf' && r.type !== meta.type
+          ? '<p class="text-xs font-bold" style="color: var(--warn);">⚠️ הריצה בוצעה ביום אחר מהמתוכנן והותאמה לתא הזה</p>' : '') + rowCard(r)).join('')
         : '<p class="text-sm" style="color: var(--muted);">' +
           (st === 'future' ? 'אין עדיין נתונים לשבוע הזה.' : 'לא נמצאה פעילות מסוג זה בשבוע הזה.') + '</p>') +
       '<div>' + backToWeekBtn(wi) + '</div>');
@@ -3079,7 +3118,7 @@
     if (!pl) return;
     const st = weekState(wi), started = st !== 'future';
     const wRows = (groupByWeek(DETAIL_ROWS)[wi] || []).slice().sort((a, b) => new Date(a.ts) - new Date(b.ts));
-    const comp = weekCompletions(wRows);
+    const comp = weekCompletions(wRows, wi);
     const actual = weekActualKm(wRows);
     const pct = started ? Math.min(100, Math.round(actual / pl.km * 100)) : null;
     const runs = wRows.filter(r => r.type !== 'crossfit' && r.distance_km);
@@ -3102,7 +3141,7 @@
     const planItems = ['quality', 'easy', 'long', 'cf'].map(kind => {
       const meta = KIND_META[kind];
       const done = kind === 'cf' ? comp.cf >= pl.cf : comp[kind];
-      const mark = !started ? '⏳' : (kind === 'long' && wi === 15) ? '🏁' : (done ? '✅' : '❌');
+      const mark = (kind === 'quality' && !pl.qual) ? '—' : (kind === 'long' && wi === 15 && started) ? '🏁' : done ? '✅' : (st === 'past' ? '❌' : '⏳');
       const extra = kind === 'cf' && started ? ' · ' + comp.cf + '/' + pl.cf : '';
       return '<button type="button" class="ds-subbox detail-row-btn" data-act="kind:' + wi + ':' + kind + '">' +
         '<span><span class="font-bold text-sm">' + meta.icon + ' ' + meta.label + extra + '</span>' +
@@ -3186,7 +3225,7 @@
     const byWeek = groupByWeek(rows);
     const curWi = getCurrentWeekIndex();
     const curRows = byWeek[curWi] || [];
-    const completions = weekCompletions(curRows);
+    const completions = weekCompletions(curRows, curWi);
     const s = calcScore(rows, byWeek, curWi);
     const curPlan = PLAN[curWi];
     const curWeekKm = weekActualKm(curRows);
@@ -3309,7 +3348,7 @@
     const tableRows = PLAN.map(pl => {
       const wRows = byWeek[pl.week] || [];
       const actual = weekActualKm(wRows);
-      const comp = weekCompletions(wRows);
+      const comp = weekCompletions(wRows, pl.week);
       const isPast = pl.week < curWi, isCurrent = pl.week === curWi;
       const rowClass = isCurrent ? 'row-current' : (isPast ? '' : 'row-future');
       let adhCell = '<span class="font-mono-num opacity-60">—</span>';
@@ -3318,16 +3357,16 @@
         const cls = pct >= 75 ? 'ds-chip-success' : pct >= 50 ? 'ds-chip-warn' : 'ds-chip-danger';
         adhCell = '<span class="ds-chip ' + cls + ' font-mono-num text-xs py-0.5 px-2">' + pct + '%</span>';
       }
-      const mark = v => (isPast || isCurrent) ? (v ? '✅' : '❌') : '⏳';
+      const mark = (v, kind) => (kind === 'quality' && !pl.qual) ? '<span class="opacity-60">—</span>' : v ? '✅' : (isPast ? '❌' : '⏳');
       const kcell = (kind, inner, cls) => '<td' + (cls ? ' class="' + cls + '"' : '') + actAttr('kind:' + pl.week + ':' + kind) + '>' + inner + '</td>';
       return '<tr class="' + rowClass + '"' + actAttr('week:' + pl.week) + '>' +
         '<td class="font-bold">' + pl.label + '</td>' +
         '<td class="font-mono-num text-xs">' + pl.dates + '</td>' +
         '<td class="font-mono-num">' + pl.km + ' ק״מ</td>' +
         '<td class="font-mono-num">' + ((isPast || isCurrent) ? actual.toFixed(1) + ' ק״מ' : '—') + '</td>' +
-        kcell('quality', mark(comp.quality)) +
-        kcell('easy', mark(comp.easy)) +
-        kcell('long', (pl.week === 15 ? '🏁' : mark(comp.long))) +
+        kcell('quality', mark(comp.quality, 'quality')) +
+        kcell('easy', mark(comp.easy, 'easy')) +
+        kcell('long', (pl.week === 15 ? '🏁' : mark(comp.long, 'long'))) +
         kcell('cf', ((isPast || isCurrent) ? comp.cf + '/' + pl.cf : '0/' + pl.cf), 'font-mono-num') +
         '<td>' + adhCell + '</td>' +
       '</tr>';
