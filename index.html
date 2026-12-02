@@ -1372,12 +1372,32 @@
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yaHhoemRkaWJncGZubHd6YmlxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0NTQwMDEsImV4cCI6MjExMTAzMDAwMX0.GTmXJQaw9NhM5TZ5sn992tR02Xm0pdZurer5VYCLysI';
 
   const VDOT_MIN = 44, VDOT_MAX = 50;
+  // ציון המבחן לפי זמן אמיתי (נוסחת ג׳ק דניאלס): 0% = ה-5 ק״מ מספטמבר (23:40), 100% = ה-VDot של זמן היעד
+  const TEST_BASE_DIST_M = 5000, TEST_BASE_TIME_SEC = 23 * 60 + 40;
+  function danielsVdot(distM, timeSec) {
+    const t = timeSec / 60, v = distM / t;
+    const vo2 = -4.60 + 0.182258 * v + 0.000104 * v * v;
+    const pct = 0.8 + 0.1894393 * Math.exp(-0.012778 * t) + 0.2989558 * Math.exp(-0.1932605 * t);
+    return vo2 / pct;
+  }
+  function fmtTestTime(sec) {
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+  }
+  function parseTestTime(str) {
+    const m = String(str || '').trim().match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/);
+    if (!m) return null;
+    const sec = (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]);
+    return (+m[3] < 60 && sec >= 600 && sec <= 7200) ? sec : null;
+  }
 
   let sb = null;
   let SESSION = null;
   let PROFILE = null;
   let DEMO_MODE = false;
   let LAST_ROWS = [];
+  let TESTS = [];         // שורות גולמיות מטבלת test_results
+  let FORMULA_OPEN = false;
   let INSIGHTS_OPEN = false;
   let IS_DEMO = false;
   let IS_VIEWER = false; // viewer = read-only: no editing of any field
@@ -1863,6 +1883,14 @@
     } catch (e) { console.warn('laps', e); return []; }
   }
 
+  async function fetchTests() {
+    try {
+      const { data, error } = await sb.from('test_results').select('*').eq('user_id', DATA_UID).order('test_date', { ascending: true });
+      if (error) throw new Error(error.message);
+      return data || [];
+    } catch (e) { console.warn('tests', e); return []; }
+  }
+
   /* עדכון אחרון של הסוכן — חותמת זמן בלבד (טבלת sync_log), בלי חישובים */
   async function fetchLastSync() {
     try {
@@ -2030,7 +2058,21 @@
     }
 
     const vo2 = latestBy(allRows, 'vo2max') || VDOT_MIN;
-    const testScore = Math.max(0, Math.min(1, (vo2 - VDOT_MIN) / (VDOT_MAX - VDOT_MIN)));
+    let testScore = Math.max(0, Math.min(1, (vo2 - VDOT_MIN) / (VDOT_MAX - VDOT_MIN)));
+
+    // אם הוזנה תוצאת מבחן (5 או 10 ק״מ) — היא מחליפה את הערכת ה-VO2max של השעון
+    let testSource = 'garmin', lastTest = null, testVdot = null, targetVdot = null, baseVdot = null;
+    const goal = getActiveGoal();
+    if (TESTS.length && goal && goal.distanceKm && goal.targetTimeSec) {
+      baseVdot = danielsVdot(TEST_BASE_DIST_M, TEST_BASE_TIME_SEC);
+      targetVdot = danielsVdot(goal.distanceKm * 1000, goal.targetTimeSec);
+      if (targetVdot > baseVdot) {
+        lastTest = TESTS.slice().sort((a, b) => String(a.test_date).localeCompare(String(b.test_date)) || new Date(a.created_at) - new Date(b.created_at))[TESTS.length - 1];
+        testVdot = danielsVdot(lastTest.distance_km * 1000, lastTest.time_sec);
+        testScore = Math.max(0, Math.min(1, (testVdot - baseVdot) / (targetVdot - baseVdot)));
+        testSource = 'test';
+      }
+    }
     const score = 0.4 * volumeAdherence + 0.35 * easyTrend + 0.25 * testScore;
 
     return {
@@ -2040,7 +2082,9 @@
       testScore: Math.round(testScore * 100),
       totalPlanned: +totalPlanned.toFixed(1),
       totalActual: +totalActual.toFixed(1),
-      vo2
+      vo2, testSource, lastTest,
+      testVdot: testVdot != null ? +testVdot.toFixed(1) : null,
+      targetVdot: targetVdot != null ? +targetVdot.toFixed(1) : null
     };
   }
 
@@ -3413,7 +3457,7 @@
           '<span class="text-xs font-medium" style="color: var(--muted);">חישוב משוקלל בזמן אמת</span>' +
           '<button id="toggle-formula-btn" class="ds-btn px-3.5 py-1.5 text-xs">ℹ️ פירוט הנוסחה</button>' +
         '</div>' +
-        '<div id="formula-panel" class="formula-panel p-4 space-y-4">' +
+        '<div id="formula-panel" class="formula-panel' + (FORMULA_OPEN ? ' open' : '') + ' p-4 space-y-4">' +
             '<div class="space-y-1.5">' +
               '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>עמידה בנפח (40%)</span>' +
                 '<span class="font-mono-num">' + s.volumeAdherence + '%</span></div>' +
@@ -3430,13 +3474,24 @@
               '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>מבחן VDot (25%) <button type="button" id="vdot-info-btn" class="ds-btn px-1.5 py-0 text-xs" aria-expanded="false" aria-controls="vdot-info" aria-label="מה זה VDot" title="מה זה VDot">ⓘ</button></span>' +
                 '<span class="font-mono-num">' + s.testScore + '%</span></div>' +
               '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + s.testScore + '%; background: var(--warn);"></div></div>' +
-              '<p class="text-xs" style="color: var(--muted);">VDot נוכחי ' + s.vo2 + ', יעד ' + VDOT_MAX + '</p>' +
+              '<p class="text-xs" style="color: var(--muted);">' + (s.testSource === 'test'
+                  ? 'מבחן אחרון: ' + s.lastTest.distance_km + ' ק״מ ב-' + fmtTestTime(s.lastTest.time_sec) + ' (' + fmtDM(new Date(s.lastTest.test_date + 'T00:00:00')) + ') · VDot ' + s.testVdot + ', יעד ' + s.targetVdot
+                  : 'עדיין לא הוזן מבחן. כרגע לפי VO2max בשעון: ' + s.vo2 + ' (יעד ' + VDOT_MAX + ')') + '</p>' +
+              (IS_VIEWER || IS_DEMO ? '' :
+                '<div class="flex flex-wrap items-center gap-2 pt-1">' +
+                  '<select id="test-dist" class="ds-input px-2 py-1 text-xs" aria-label="מרחק המבחן"><option value="5">5 ק״מ</option><option value="10">10 ק״מ</option></select>' +
+                  '<input id="test-time" class="ds-input px-2 py-1 text-xs font-mono-num" style="width:6.5rem; direction:ltr;" placeholder="22:40" inputmode="numeric" aria-label="זמן המבחן (דק׳:שנ׳)">' +
+                  '<input id="test-date" type="date" class="ds-input px-2 py-1 text-xs font-mono-num" value="' + new Date().toLocaleDateString('en-CA') + '" aria-label="תאריך המבחן">' +
+                  '<button type="button" id="test-save-btn" class="ds-btn px-3 py-1 text-xs">שמור תוצאה</button>' +
+                  (s.lastTest ? '<button type="button" id="test-del-btn" class="ds-btn px-3 py-1 text-xs">מחק את האחרונה</button>' : '') +
+                '</div>' +
+                '<p id="test-msg" class="text-xs" style="color: var(--muted);"></p>') +
               '<p id="vdot-info" class="text-xs ds-subbox p-2.5" style="display:none; color: var(--muted);">' +
                 '<b>VDot</b> הוא מספר שמסכם את רמת הכושר שלך בריצה: ככל שהוא גבוה יותר, אתה יכול לרוץ מהר יותר למרחק ארוך. ' +
                 'הוא מבוסס על שיטת ג׳ק דניאלס, שמתרגמת תוצאות ריצה לרמת כושר. ' +
-                'באתר, „VDot נוכחי” נלקח מערך ה-VO2max האחרון בשעון גרמין (' + s.vo2 + '). ' +
-                'הציון הזה מתחיל ב-0% כש-VDot הוא ' + VDOT_MIN + ' ומגיע ל-100% כש-VDot הוא ' + VDOT_MAX + '. ' +
-                'לכן הוא זז לאט: עליה של כמה נקודות לוקחת שבועות של אימון עקבי.' +
+                'הציון מחושב כך: כשמוזנת תוצאת מבחן (5 או 10 ק״מ), הזמן שלך מתורגם ל-VDot. הציון מתחיל מאפס ב-VDot של ה-5 ק״מ מספטמבר (23:40), ומגיע למאה אחוז ב-VDot של זמן היעד (' + (s.targetVdot != null ? s.targetVdot : 'לפי היעד') + '). ' +
+                'עד שמוזן מבחן, הציון נלקח מערך ה-VO2max האחרון בשעון גרמין (' + s.vo2 + '), בין 44 ל-50. ' +
+                'זמן אמיתי מדויק יותר מהערכת השעון, ולכן תוצאת המבחן מחליפה אותה.' +
               '</p>' +
             '</div>' +
             '<div class="ds-subbox ds-inset p-2.5 text-center text-xs font-mono-num font-bold">' +
@@ -3595,6 +3650,35 @@
       document.getElementById('insights-chevron').style.transform = 'rotate(' + (INSIGHTS_OPEN ? 180 : 0) + 'deg)';
       insBtn.setAttribute('aria-expanded', INSIGHTS_OPEN);
     });
+    const testSave = document.getElementById('test-save-btn');
+    if (testSave) testSave.addEventListener('click', async () => {
+      if (IS_VIEWER || IS_DEMO) return;
+      const msg = document.getElementById('test-msg');
+      const sec = parseTestTime(document.getElementById('test-time').value);
+      const date = document.getElementById('test-date').value;
+      const dist = +document.getElementById('test-dist').value;
+      if (!sec || !date) { msg.textContent = 'כתוב זמן בפורמט דקות:שניות, למשל 22:40.'; return; }
+      testSave.disabled = true;
+      const { error } = await sb.from('test_results').insert({ user_id: DATA_UID, test_date: date, distance_km: dist, time_sec: sec, source: 'manual' });
+      if (error) {
+        msg.textContent = error.code === '23505' ? 'כבר הוזנה תוצאה באותו מרחק ובאותו תאריך. מחק אותה קודם.' : 'השמירה נכשלה, נסה שוב.';
+        testSave.disabled = false; console.warn('test_results', error.message); return;
+      }
+      TESTS = await fetchTests();
+      FORMULA_OPEN = true;
+      rerender();
+    });
+    const testDel = document.getElementById('test-del-btn');
+    if (testDel) testDel.addEventListener('click', async () => {
+      if (IS_VIEWER || IS_DEMO || !TESTS.length) return;
+      if (!confirm('למחוק את תוצאת המבחן האחרונה?')) return;
+      const last = TESTS.slice().sort((a, b) => String(a.test_date).localeCompare(String(b.test_date)) || new Date(a.created_at) - new Date(b.created_at))[TESTS.length - 1];
+      const { error } = await sb.from('test_results').delete().eq('id', last.id);
+      if (error) { document.getElementById('test-msg').textContent = 'המחיקה נכשלה.'; return; }
+      TESTS = await fetchTests();
+      FORMULA_OPEN = true;
+      rerender();
+    });
     const vdotBtn = document.getElementById('vdot-info-btn');
     if (vdotBtn) vdotBtn.addEventListener('click', () => {
       const box = document.getElementById('vdot-info');
@@ -3604,7 +3688,7 @@
     });
     const formulaBtn = document.getElementById('toggle-formula-btn');
     if (formulaBtn) formulaBtn.addEventListener('click', () => {
-      document.getElementById('formula-panel').classList.toggle('open');
+      FORMULA_OPEN = document.getElementById('formula-panel').classList.toggle('open');
     });
     const dismissBtn = document.getElementById('dismiss-demo-btn');
     if (dismissBtn) dismissBtn.addEventListener('click', e => {
@@ -4035,6 +4119,7 @@
       if (!rows.length) { rows = getDemoRows(); IS_DEMO = true; }
       LAST_ROWS = rows;
       LAPS = IS_DEMO ? [] : await fetchLaps();
+      TESTS = IS_DEMO ? [] : await fetchTests();
       QRUNS = buildQualityRuns(LAPS); Q_SEL = QRUNS.length - 1;
       buildPage(rows, IS_DEMO);
       renderSyncStatus(rows, IS_DEMO ? null : await fetchLastSync(), IS_DEMO);
