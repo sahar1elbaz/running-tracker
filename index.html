@@ -3427,10 +3427,17 @@
               '<p class="text-xs" style="color: var(--muted);">שיפור קצב באותו דופק ב-8 הריצות הקלות האחרונות</p>' +
             '</div>' +
             '<div class="space-y-1.5">' +
-              '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>מבחן VDot (25%)</span>' +
+              '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>מבחן VDot (25%) <button type="button" id="vdot-info-btn" class="ds-btn px-1.5 py-0 text-xs" aria-expanded="false" aria-controls="vdot-info" aria-label="מה זה VDot" title="מה זה VDot">ⓘ</button></span>' +
                 '<span class="font-mono-num">' + s.testScore + '%</span></div>' +
               '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + s.testScore + '%; background: var(--warn);"></div></div>' +
               '<p class="text-xs" style="color: var(--muted);">VDot נוכחי ' + s.vo2 + ', יעד ' + VDOT_MAX + '</p>' +
+              '<p id="vdot-info" class="text-xs ds-subbox p-2.5" style="display:none; color: var(--muted);">' +
+                '<b>VDot</b> הוא מספר שמסכם את רמת הכושר שלך בריצה: ככל שהוא גבוה יותר, אתה יכול לרוץ מהר יותר למרחק ארוך. ' +
+                'הוא מבוסס על שיטת ג׳ק דניאלס, שמתרגמת תוצאות ריצה לרמת כושר. ' +
+                'באתר, „VDot נוכחי” נלקח מערך ה-VO2max האחרון בשעון גרמין (' + s.vo2 + '). ' +
+                'הציון הזה מתחיל ב-0% כש-VDot הוא ' + VDOT_MIN + ' ומגיע ל-100% כש-VDot הוא ' + VDOT_MAX + '. ' +
+                'לכן הוא זז לאט: עליה של כמה נקודות לוקחת שבועות של אימון עקבי.' +
+              '</p>' +
             '</div>' +
             '<div class="ds-subbox ds-inset p-2.5 text-center text-xs font-mono-num font-bold">' +
               '0.4×' + s.volumeAdherence + ' + 0.35×' + s.easyTrend + ' + 0.25×' + s.testScore + ' = ' + s.score + '%' +
@@ -3587,6 +3594,13 @@
       document.getElementById('insights-body').style.display = INSIGHTS_OPEN ? '' : 'none';
       document.getElementById('insights-chevron').style.transform = 'rotate(' + (INSIGHTS_OPEN ? 180 : 0) + 'deg)';
       insBtn.setAttribute('aria-expanded', INSIGHTS_OPEN);
+    });
+    const vdotBtn = document.getElementById('vdot-info-btn');
+    if (vdotBtn) vdotBtn.addEventListener('click', () => {
+      const box = document.getElementById('vdot-info');
+      const open = box.style.display === 'none';
+      box.style.display = open ? 'block' : 'none';
+      vdotBtn.setAttribute('aria-expanded', open);
     });
     const formulaBtn = document.getElementById('toggle-formula-btn');
     if (formulaBtn) formulaBtn.addEventListener('click', () => {
