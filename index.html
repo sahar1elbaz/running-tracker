@@ -1976,7 +1976,7 @@
     const volumeAdherence = totalPlanned > 0 ? Math.min(1, totalActual / totalPlanned) : 0;
 
     const easyRuns = allRows
-      .filter(r => r.type === 'running_easy' && r.pace_avg && r.avg_hr)
+      .filter(r => r.type === 'running_easy' && r.pace_avg && r.avg_hr && new Date(r.ts) >= EASY_TREND_FROM)
       .sort((a, b) => new Date(a.ts) - new Date(b.ts))
       .slice(-8);
 
@@ -2145,6 +2145,8 @@
   const DAY_MS = 86400000;
   const RHR_WINDOW_DAYS = 28;
   const EASY_MIN_KM = 4, EASY_HR_MIN = 135, EASY_HR_MAX = 150, EASY_WINDOW_DAYS = 180;
+  const EASY_HR_CAP = 145, EASY_HR_RED = EASY_HR_CAP + 5; // נקודה אדומה רק מעל 150
+  const EASY_TREND_FROM = new Date('2026-10-01T00:00:00'); // מגמת הריצות הקלות בציון: מאוקטובר ואילך
   const RHR_ALERT_AVG7 = 57.5;   // לפי ספי ההתראה של הסוכן (half-marathon-agent-handoff §7)
 
   // מחרוזת/זמן של פעילות -> היום בישראל; Date שכבר מנורמל (חצות מקומי) נשאר כמו שהוא
@@ -2519,7 +2521,7 @@
 
     const dotsHtml = data.map(d => {
       const x = getX(d.date.getTime()), y = getY(d.paceSec);
-      const fill = d.hr <= 143 ? p.c2 : d.hr <= 146 ? p.c4 : p.trend;
+      const fill = d.hr <= 143 ? p.c2 : d.hr <= EASY_HR_RED ? p.c4 : p.trend;
       return '<circle class="svg-hit" cx="' + x + '" cy="' + y + '" r="15" data-tip="' + d.label + ' · ' + d.km.toFixed(1) + ' ק״מ · קצב ' + formatPace(d.paceSec) +
         ' · דופק ' + d.hr + (d.pre ? ' (לפני התוכנית)' : '') + '"' + (d.act ? ' data-act="' + d.act + '" tabindex="0" role="button"' : '') + ' />' +
         '<circle class="svg-point" cx="' + x + '" cy="' + y + '" r="' + (d.pre ? 4.2 : 5.5) + '" fill="' + fill + '"' + (d.pre ? ' fill-opacity="0.45"' : '') +
