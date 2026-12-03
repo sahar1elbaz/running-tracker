@@ -3016,9 +3016,10 @@
     if (type === 'ריצה ארוכה') {
       const kmMatch = desc.match(/(\d+) ק[״"]מ/);
       const km = kmMatch ? kmMatch[1] : '?';
-      return seg('חימום', '10 דק׳ ראשונות', 'קל') + arrow +
-             seg('ריצה כוללת', km + ' ק״מ', 'כולל חימום ושחרור · דופק &lt;145', true) + arrow +
-             seg('שחרור', '5 דק׳ אחרונות', 'קל');
+      const he = t => '<span dir="rtl" style="unicode-bidi:isolate">' + t + '</span>';
+      return seg('חימום', he('10 דק׳ ראשונות'), 'קל') + arrow +
+             seg('עיקר הריצה', he('עד להשלמת ' + km + ' ק״מ'), 'דופק &lt;145', true) + arrow +
+             seg('שחרור', he('5 דק׳ אחרונות'), 'מתוך ה־' + km + ' ק״מ');
     }
 
     if (type === 'ריצה קלה') {
@@ -3357,6 +3358,8 @@
         '</div>' +
         '<div>' +
           '<p class="text-xs font-bold uppercase mb-2.5" style="color: var(--muted);">מבנה האימון</p>' +
+          (next.type === 'ריצה ארוכה' && /(\d+) ק[״"]מ/.test(next.desc) ?
+            '<p class="text-sm font-bold mb-2.5">סה״כ ' + next.desc.match(/(\d+) ק[״"]מ/)[1] + ' ק״מ, כולל חימום ושחרור</p>' : '') +
           '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">' +
             buildWorkoutFlow(next.desc, next.type) +
           '</div>' +
