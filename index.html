@@ -2537,10 +2537,10 @@
       '</svg>';
   }
 
-  function renderEasyScatterChart(data) {
-    const container = document.getElementById('chart-easy');
+  function renderEasyScatterChart(data, id, emptyText, kmLabels) {
+    const container = document.getElementById(id || 'chart-easy');
     if (!container) return;
-    if (data.length < 2) { emptyChart(container, 'אין מספיק ריצות קלות (4 ק״מ ומעלה, דופק ' + EASY_HR_MIN + ' עד ' + EASY_HR_MAX + ')'); return; }
+    if (data.length < 2) { emptyChart(container, emptyText || 'אין מספיק ריצות קלות (4 ק״מ ומעלה, דופק ' + EASY_HR_MIN + ' עד ' + EASY_HR_MAX + ')'); return; }
 
     const p = getChartPalette();
     const D = chartDims(container), W = D.W, H = D.H;
@@ -2600,13 +2600,15 @@
         '" font-family="Space Mono" font-size="10">' + fmtDM(d) + '</text>';
     });
 
-    const dotsHtml = data.map(d => {
+    const dotsHtml = data.map((d, i) => {
       const x = getX(d.date.getTime()), y = getY(d.paceSec);
       const fill = d.hr <= 143 ? p.c2 : d.hr <= EASY_HR_RED ? p.c4 : p.trend;
       return '<circle class="svg-hit" cx="' + x + '" cy="' + y + '" r="15" data-tip="' + d.label + ' · ' + d.km.toFixed(1) + ' ק״מ · קצב ' + formatPace(d.paceSec) +
         ' · דופק ' + d.hr + (d.pre ? ' (לפני התוכנית)' : '') + '"' + (d.act ? ' data-act="' + d.act + '" tabindex="0" role="button"' : '') + ' />' +
         '<circle class="svg-point" cx="' + x + '" cy="' + y + '" r="' + (d.pre ? 4.2 : 5.5) + '" fill="' + fill + '"' + (d.pre ? ' fill-opacity="0.45"' : '') +
-        ' stroke="' + p.ink + '" stroke-width="1.8"' + (d.pre ? ' stroke-opacity="0.45"' : '') + ' />';
+        ' stroke="' + p.ink + '" stroke-width="1.8"' + (d.pre ? ' stroke-opacity="0.45"' : '') + ' />' +
+        (kmLabels && !d.pre ? '<text x="' + x + '" y="' + (i % 2 ? y - 11 : y + 18) + '" text-anchor="middle" fill="' + p.muted +
+          '" font-family="Space Mono" font-size="10" pointer-events="none">' + d.km.toFixed(1) + '</text>' : '');
     }).join('');
 
     container.innerHTML =
@@ -2626,7 +2628,7 @@
     });
   }
 
-  let CHART_DATA = { rhr: [], vo2: [], volume: [], easy: [] };
+  let CHART_DATA = { rhr: [], vo2: [], volume: [], easy: [], long: [] };
 
   let _resizeTimer = null, _lastChartW = window.innerWidth;
   window.addEventListener('resize', () => {
@@ -2643,6 +2645,7 @@
     renderLineAreaChart('chart-vo2', CHART_DATA.vo2, p.c4, 'VO2max', 1);
     renderVolumeBarChart(CHART_DATA.volume);
     renderEasyScatterChart(CHART_DATA.easy);
+    renderEasyScatterChart(CHART_DATA.long, 'chart-long', 'אין מספיק ריצות ארוכות (4 ק״מ ומעלה)', true);
     renderQualityChart();
     renderQualityTrendChart();
     bindTooltips();
@@ -3391,6 +3394,13 @@
       .map(r => ({ date: dayStart(r.ts), label: shortDate(r.ts), paceSec: paceToSeconds(r.pace_avg), hr: r.avg_hr,
                    km: r.distance_km, pre: dayStart(r.ts) < new Date(PLAN[0].start + 'T00:00:00'), act: rowAct(r) }));
 
+    CHART_DATA.long = rows
+      .filter(r => r.type === 'running_long' && r.pace_avg && r.avg_hr && r.distance_km >= EASY_MIN_KM &&
+                   dayDiff(todayStart(), r.ts) <= 90)
+      .sort((a, b) => new Date(a.ts) - new Date(b.ts))
+      .map(r => ({ date: dayStart(r.ts), label: shortDate(r.ts), paceSec: paceToSeconds(r.pace_avg), hr: r.avg_hr,
+                   km: r.distance_km, pre: dayStart(r.ts) < new Date(PLAN[0].start + 'T00:00:00'), act: rowAct(r) }));
+
     // ── plan table rows
     const tableRows = PLAN.map(pl => {
       const wRows = byWeek[pl.week] || [];
@@ -3623,6 +3633,13 @@
               '<span class="ds-chip text-xs">קו מגמה</span>' +
             '</div><div id="chart-easy" class="w-full"></div>' +
             '<p class="text-xs font-medium" style="color: var(--muted);">ריצות של 4 ק״מ ומעלה, 6 חודשים אחרונים, ציר לפי תאריך. נקודות דהויות: לפני התוכנית. קו המגמה מחושב מריצות התוכנית בלבד (מ-3 ריצות). הקו צפוי לרדת ככל שהסיבולת משתפרת.</p>' +
+          '</div>' +
+          '<div class="ds-card p-5 space-y-3">' +
+            '<div class="flex items-center justify-between flex-wrap gap-2">' +
+              '<h3 class="text-base sm:text-lg font-extrabold">ריצות ארוכות – מגמת קצב</h3>' +
+              '<span class="ds-chip text-xs">קו מגמה</span>' +
+            '</div><div id="chart-long" class="w-full"></div>' +
+            '<p class="text-xs font-medium" style="color: var(--muted);">ריצות של 4 ק״מ ומעלה, 3 חודשים אחרונים. המספר ליד נקודה: ק״מ. צבע לפי דופק: ירוק עד 143, כתום 144 עד 150, אדום מעל 150. נקודות דהויות: לפני התוכנית. קו המגמה מריצות התוכנית בלבד.</p>' +
           '</div>' +
         '</div>' +
       '</section>' +
