@@ -1493,6 +1493,14 @@
   function todayStart() {
     return ilDay(new Date());
   }
+  // „(היום)” אחרי תאריך שהוא היום בישראל.
+  // isTodayDay: Date שמייצג יום קלנדרי (חצות מקומי, כמו ilDay/dayStart) · isTodayTs: זמן/מחרוזת של פעילות
+  function isTodayDay(d) {
+    const t = todayStart();
+    return d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
+  }
+  function isTodayTs(ts) { return isTodayDay(ilDay(ts)); }
+  function todayTag(isToday) { return isToday ? ' (היום)' : ''; }
 
   function calcDaysUntil(isoDate) {
     if (!isoDate) return 0;
@@ -1505,15 +1513,15 @@
 
   function shortDate(ts) {
     const d = ilDay(ts);
-    return d.getDate() + ' ' + HE_MONTHS[d.getMonth()];
+    return d.getDate() + ' ' + HE_MONTHS[d.getMonth()] + todayTag(isTodayDay(d));
   }
   function formatDate(ts) {
     const d = ilDay(ts);
-    return d.getDate() + ' ' + HE_MONTHS[d.getMonth()] + ' (יום ' + HE_DAYS[d.getDay()] + ')';
+    return d.getDate() + ' ' + HE_MONTHS[d.getMonth()] + ' (יום ' + HE_DAYS[d.getDay()] + (isTodayDay(d) ? ', היום' : '') + ')';
   }
   function formatTs(ts) {
     const p = ilParts(ts);
-    return (+p.day) + ' ' + HE_MONTHS[+p.month - 1] + ' ' + p.year + ', ' + p.hour + ':' + p.minute;
+    return (+p.day) + ' ' + HE_MONTHS[+p.month - 1] + ' ' + p.year + ', ' + p.hour + ':' + p.minute + todayTag(isTodayTs(ts));
   }
 
   /* ========================================================================
@@ -1925,7 +1933,7 @@
     if (lastSyncIso) {
       const d = new Date(lastSyncIso);
       const p = ilSyncParts(d);
-      bits.push('סנכרון אחרון עם גרמין: ' + num(p.day + '.' + p.month) + ' ב-' + num(p.hour + ':' + p.minute));
+      bits.push('סנכרון אחרון עם גרמין: ' + num(p.day + '.' + p.month) + ' ב-' + num(p.hour + ':' + p.minute) + todayTag(isTodayTs(d)));
       stale = (Date.now() - d.getTime()) > 30 * 3600 * 1000;
     }
     if (!bits.length) { el.style.display = 'none'; return; }
@@ -2311,7 +2319,7 @@
 
     const dots = pts.map(q => {
       const hot = q.val >= 60;
-      const tip = fmtDM(q.date) + ': ' + q.val + ' פעימות/דק׳ · ממוצע 7 ימים ' + q.avg7;
+      const tip = fmtDM(q.date) + todayTag(isTodayDay(q.date)) + ': ' + q.val + ' פעימות/דק׳ · ממוצע 7 ימים ' + q.avg7;
       return '<circle class="svg-hit" cx="' + getX(q.off) + '" cy="' + getY(q.val) + '" r="14" data-tip="' + tip + '"' +
         (q.act ? ' data-act="' + q.act + '" tabindex="0" role="button"' : '') + ' />' +
         '<circle class="svg-point" cx="' + getX(q.off) + '" cy="' + getY(q.val) + '" r="4.2" fill="' + (hot ? p.trend : p.c2) +
@@ -2822,7 +2830,7 @@
     return QRUNS.map((r, k) => {
       const sel = k === Q_SEL;
       return '<button type="button" class="ds-chip text-xs ' + (sel ? 'ds-chip-accent' : '') + '" data-act="qrun:' + k + '" aria-pressed="' + sel + '">' +
-        fmtDM(r.date) + ' · שבוע ' + (r.wi >= 0 ? r.wi : '—') + (k === QRUNS.length - 1 ? ' · אחרונה' : '') + '</button>';
+        fmtDM(r.date) + todayTag(isTodayDay(r.date)) + ' · שבוע ' + (r.wi >= 0 ? r.wi : '—') + (k === QRUNS.length - 1 ? ' · אחרונה' : '') + '</button>';
     }).reverse().join('');
   }
 
@@ -2856,7 +2864,7 @@
       '</div>';
     return '<div class="space-y-4">' +
       '<div class="flex flex-wrap items-center justify-between gap-2">' +
-        '<div><h3 class="text-base sm:text-lg font-extrabold">' + fmtDM(r.date) + ' · שבוע ' + (r.wi >= 0 ? r.wi : '—') + (r.plan && r.plan.qual ? ' · ' + esc(r.plan.qual) : '') + '</h3></div>' +
+        '<div><h3 class="text-base sm:text-lg font-extrabold">' + fmtDM(r.date) + todayTag(isTodayDay(r.date)) + ' · שבוע ' + (r.wi >= 0 ? r.wi : '—') + (r.plan && r.plan.qual ? ' · ' + esc(r.plan.qual) : '') + '</h3></div>' +
         '<span class="' + v.cls + ' text-xs">' + v.label + '</span>' +
       '</div>' +
       tiles +
@@ -2870,7 +2878,7 @@
     const rows = QRUNS.slice().map((r, k) => ({ r: r, k: k })).reverse().map(o => {
       const r = o.r, sel = o.k === Q_SEL;
       return '<tr data-act="qrun:' + o.k + '"' + (sel ? ' style="background: var(--accent-soft);"' : '') + ' tabindex="0" role="button">' +
-        '<td class="font-mono-num">' + fmtDM(r.date) + '</td>' +
+        '<td class="font-mono-num">' + fmtDM(r.date) + todayTag(isTodayDay(r.date)) + '</td>' +
         '<td class="font-mono-num">' + (r.wi >= 0 ? r.wi : '—') + '</td>' +
         '<td>' + (r.plan && r.plan.qual ? esc(r.plan.qual) : '—') + '</td>' +
         '<td class="font-mono-num">' + (r.target != null ? r.nIn10 + '/' + r.sets.length : r.sets.length) + '</td>' +
@@ -2981,7 +2989,7 @@
     const bars = pts.map((o, i) => {
       const r = o.r, cx = pad.left + slot * i + slot / 2, y0 = getY(0), y1 = getY(r.avgDev);
       const col = Math.abs(r.avgDev) <= Q_HIT ? p.c2 : Math.abs(r.avgDev) <= Q_NEAR ? p.c4 : p.trend;
-      const tip = fmtDM(r.date) + ' · שבוע ' + r.wi + ': ' + qDevText(r.avgDev) + ' מהיעד (' + formatPace(r.avgPace) + ' מול ' + formatPace(r.target) + ')';
+      const tip = fmtDM(r.date) + todayTag(isTodayDay(r.date)) + ' · שבוע ' + r.wi + ': ' + qDevText(r.avgDev) + ' מהיעד (' + formatPace(r.avgPace) + ' מול ' + formatPace(r.target) + ')';
       return '<rect class="svg-bar" x="' + (cx - barW / 2) + '" y="' + Math.min(y0, y1) + '" width="' + barW + '" height="' + Math.max(2, Math.abs(y1 - y0)) + '" rx="' + p.barRadius + '" fill="' + col + '" ' + strokeAttr +
         ' data-act="qrun:' + o.k + '" tabindex="0" role="button" data-tip="' + tip + '"' + (o.k === Q_SEL ? ' opacity="1"' : ' opacity="0.78"') + ' />' +
         '<text x="' + cx + '" y="' + (H - 12) + '" text-anchor="middle" fill="' + (o.k === Q_SEL ? p.ink : p.muted) + '" font-family="Space Mono" font-size="10" font-weight="' + (o.k === Q_SEL ? 700 : 400) + '">' + fmtDM(r.date) + '</text>';
@@ -3488,7 +3496,7 @@
                 '<span class="font-mono-num">' + s.testScore + '%</span></div>' +
               '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + s.testScore + '%; background: var(--warn);"></div></div>' +
               '<p class="text-xs" style="color: var(--muted);">' + (s.testSource === 'test'
-                  ? 'מבחן אחרון: ' + s.lastTest.distance_km + ' ק״מ ב-' + fmtTestTime(s.lastTest.time_sec) + ' (' + fmtDM(new Date(s.lastTest.test_date + 'T00:00:00')) + ') · VDot ' + s.testVdot + ', יעד ' + s.targetVdot
+                  ? 'מבחן אחרון: ' + s.lastTest.distance_km + ' ק״מ ב-' + fmtTestTime(s.lastTest.time_sec) + ' (' + fmtDM(new Date(s.lastTest.test_date + 'T00:00:00')) + (isTodayDay(new Date(s.lastTest.test_date + 'T00:00:00')) ? ', היום' : '') + ') · VDot ' + s.testVdot + ', יעד ' + s.targetVdot
                   : 'עדיין לא הוזן מבחן. כרגע לפי VO2max בשעון: ' + s.vo2 + ' (יעד ' + VDOT_MAX + ')') + '</p>' +
               (IS_VIEWER || IS_DEMO ? '' :
                 '<div class="flex flex-wrap items-center gap-2 pt-1">' +
@@ -3911,7 +3919,7 @@
     const fmt = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', year: '2-digit', hour: '2-digit', minute: '2-digit' });
     return back + CHAT_LIST.map(c => {
       const title = escHtml((c.title || 'שיחה').replace(/\s+/g, ' ').slice(0, 70));
-      const meta = fmt.format(new Date(c.last)) + ' · ' + c.n + ' הודעות' + (c.id === CHAT_CONV ? ' · פתוחה' : '');
+      const meta = fmt.format(new Date(c.last)) + todayTag(isTodayTs(c.last)) + ' · ' + c.n + ' הודעות' + (c.id === CHAT_CONV ? ' · פתוחה' : '');
       return '<div class="chat-hist-item"><button type="button" class="chat-hist-open" data-id="' + escHtml(c.id) + '">' +
         '<span class="chat-hist-title">' + title + '</span><span class="chat-hist-meta">' + meta + '</span></button>' +
         '<button type="button" class="chat-hist-del" data-id="' + escHtml(c.id) + '" title="מחק שיחה" aria-label="מחק שיחה">🗑️</button></div>';
