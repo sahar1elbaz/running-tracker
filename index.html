@@ -4290,7 +4290,9 @@
       LAST_ROWS = rows;
       LAPS = IS_DEMO ? [] : await fetchLaps();
       TESTS = IS_DEMO ? [] : await fetchTests();
-      QRUNS = buildQualityRuns(LAPS); Q_SEL = QRUNS.length - 1;
+      // ניתוח איכות רק לימים שיש בהם ריצה שסווגה running_quality (הקפות של ריצה קלה/ארוכה לא נכנסות)
+      const qualityDays = new Set(rows.filter(r => r.type === 'running_quality').map(r => ilDateKey(r.ts)));
+      QRUNS = buildQualityRuns(LAPS.filter(l => qualityDays.has(ilDateKey(l.workout_ts)))); Q_SEL = QRUNS.length - 1;
       buildPage(rows, IS_DEMO);
       renderSyncStatus(rows, IS_DEMO ? null : await fetchLastSync(), IS_DEMO);
     } catch (err) {
