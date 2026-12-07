@@ -2628,6 +2628,83 @@
       '</svg>';
   }
 
+  // ── קדנס (צעדים לדקה): נקודה לכל ריצה קלה/ארוכה, צבע לפי טווח קצב, קו מגמה מריצות התוכנית
+  const CAD_FAST_SEC = 370, CAD_SLOW_SEC = 400, CAD_WEAK_PACE = 450; // עד 6:10 מהיר · 6:11–6:40 בינוני · מעל 6:40 איטי · 7:30 ומעלה = חשד להליכה
+  function renderCadenceChart(data) {
+    const container = document.getElementById('chart-cadence');
+    if (!container) return;
+    if (!data || data.length < 2) { emptyChart(container, 'אין עדיין מספיק ריצות עם קדנס'); return; }
+
+    const p = getChartPalette();
+    const D = chartDims(container), W = D.W, H = D.H;
+    const pad = { top: 22, right: 18, bottom: 32, left: 44 };
+    const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+
+    const cads = data.map(d => d.cad);
+    const yMin = Math.floor((Math.min.apply(null, cads) - 3) / 5) * 5;
+    const yMax = Math.ceil((Math.max.apply(null, cads) + 3) / 5) * 5;
+    const t0 = data[0].date.getTime(), t1 = Math.max(todayStart().getTime(), data[data.length - 1].date.getTime());
+    const spanT = Math.max(1, t1 - t0), xInset = 12;
+    const getX = t => pad.left + xInset + ((t - t0) / spanT) * (plotW - xInset * 2);
+    const getY = v => pad.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+    const base = data.filter(d => !d.pre && !d.weak);
+    let trendHtml = '';
+    if (base.length >= 3) {
+      const xs = base.map(d => (d.date.getTime() - base[0].date.getTime()) / DAY_MS), ys = base.map(d => d.cad);
+      const n = xs.length, mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+      const den = xs.reduce((a, x) => a + (x - mx) * (x - mx), 0);
+      if (den > 0) {
+        const slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / den, icpt = my - slope * mx;
+        trendHtml = '<line x1="' + getX(base[0].date.getTime()) + '" y1="' + getY(icpt) + '" x2="' + getX(base[n - 1].date.getTime()) +
+          '" y2="' + getY(icpt + slope * xs[n - 1]) + '" stroke="' + p.trend + '" stroke-width="2.5" stroke-dasharray="6 4" />';
+      }
+    }
+
+    let gridHtml = '';
+    for (let v = yMin; v <= yMax; v += 5) {
+      const y = getY(v);
+      gridHtml += '<line x1="' + pad.left + '" y1="' + y + '" x2="' + (W - pad.right) + '" y2="' + y +
+        '" stroke="' + p.grid + '" stroke-width="1" stroke-dasharray="4 4" />' +
+        '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="' + p.muted +
+        '" font-family="Space Mono" font-size="10">' + v + '</text>';
+    }
+
+    const planT = new Date(PLAN[0].start + 'T00:00:00').getTime();
+    let planLine = '';
+    if (planT > t0 && planT < t1) {
+      const px = getX(planT);
+      planLine = '<line x1="' + px + '" y1="' + pad.top + '" x2="' + px + '" y2="' + (pad.top + plotH) + '" stroke="' + p.axis + '" stroke-width="1.2" stroke-dasharray="2 4" />' +
+        '<text x="' + px + '" y="' + (pad.top - 8) + '" text-anchor="middle" fill="' + p.muted + '" font-size="10">התוכנית</text>';
+    }
+
+    let xLabelsHtml = '';
+    [0, 0.5, 1].forEach(f => {
+      const t = t0 + spanT * f;
+      xLabelsHtml += '<text x="' + getX(t) + '" y="' + (H - 8) + '" text-anchor="middle" fill="' + p.muted +
+        '" font-family="Space Mono" font-size="10">' + fmtDM(new Date(t)) + '</text>';
+    });
+
+    const dotsHtml = data.map(d => {
+      const x = getX(d.date.getTime()), y = getY(d.cad);
+      const fill = d.paceSec <= CAD_FAST_SEC ? p.c1 : d.paceSec <= CAD_SLOW_SEC ? p.c4 : p.c2;
+      const faded = d.pre || d.weak;
+      return '<circle class="svg-hit" cx="' + x + '" cy="' + y + '" r="15" data-tip="' + d.label + ' · ' + d.typeName + ' · ' + d.km.toFixed(1) + ' ק״מ · קצב ' + formatPace(d.paceSec) +
+        ' · דופק ' + d.hr + ' · קדנס ' + d.cad + (d.weak ? ' (כנראה כולל הליכה)' : '') + (d.pre ? ' (לפני התוכנית)' : '') + '"' +
+        (d.act ? ' data-act="' + d.act + '" tabindex="0" role="button"' : '') + ' />' +
+        '<circle class="svg-point" cx="' + x + '" cy="' + y + '" r="' + (faded ? 4.2 : 5.5) + '" fill="' + fill + '"' + (faded ? ' fill-opacity="0.45"' : '') +
+        ' stroke="' + p.ink + '" stroke-width="1.8"' + (faded ? ' stroke-opacity="0.45"' : '') + ' />';
+    }).join('');
+
+    container.innerHTML =
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto overflow-visible" dir="ltr">' +
+        gridHtml + planLine + trendHtml +
+        '<line x1="' + pad.left + '" y1="' + (pad.top + plotH) + '" x2="' + (W - pad.right) + '" y2="' + (pad.top + plotH) +
+          '" stroke="' + p.axis + '" stroke-width="1.5" />' +
+        xLabelsHtml + dotsHtml +
+      '</svg>';
+  }
+
   function bindTooltips() {
     document.querySelectorAll('[data-tip]').forEach(el => {
       el.addEventListener('mouseenter', e => showTooltip(e, el.getAttribute('data-tip')));
@@ -2636,7 +2713,7 @@
     });
   }
 
-  let CHART_DATA = { rhr: [], vo2: [], volume: [], easy: [], long: [] };
+  let CHART_DATA = { rhr: [], vo2: [], volume: [], easy: [], long: [], cadence: [] };
 
   let _resizeTimer = null, _lastChartW = window.innerWidth;
   window.addEventListener('resize', () => {
@@ -2654,6 +2731,7 @@
     renderVolumeBarChart(CHART_DATA.volume);
     renderEasyScatterChart(CHART_DATA.easy);
     renderEasyScatterChart(CHART_DATA.long, 'chart-long', 'אין מספיק ריצות ארוכות (4 ק״מ ומעלה)', true);
+    renderCadenceChart(CHART_DATA.cadence);
     renderQualityChart();
     renderQualityTrendChart();
     bindTooltips();
@@ -3409,6 +3487,14 @@
       .map(r => ({ date: dayStart(r.ts), label: shortDate(r.ts), paceSec: paceToSeconds(r.pace_avg), hr: r.avg_hr,
                    km: r.distance_km, pre: dayStart(r.ts) < new Date(PLAN[0].start + 'T00:00:00'), act: rowAct(r) }));
 
+    CHART_DATA.cadence = rows
+      .filter(r => (r.type === 'running_easy' || r.type === 'running_long') && r.pace_avg && r.avg_cadence && r.distance_km >= EASY_MIN_KM)
+      .sort((a, b) => new Date(a.ts) - new Date(b.ts))
+      .map(r => { const ps = paceToSeconds(r.pace_avg);
+        return { date: dayStart(r.ts), label: shortDate(r.ts), paceSec: ps, hr: r.avg_hr || '—', cad: r.avg_cadence,
+                 km: r.distance_km, typeName: r.type === 'running_long' ? 'ארוכה' : 'קלה', weak: ps >= CAD_WEAK_PACE,
+                 pre: dayStart(r.ts) < new Date(PLAN[0].start + 'T00:00:00'), act: rowAct(r) }; });
+
     // ── plan table rows
     const tableRows = PLAN.map(pl => {
       const wRows = byWeek[pl.week] || [];
@@ -3648,6 +3734,18 @@
               '<span class="ds-chip text-xs">קו מגמה</span>' +
             '</div><div id="chart-long" class="w-full"></div>' +
             '<p class="text-xs font-medium" style="color: var(--muted);">ריצות של 4 ק״מ ומעלה, 3 חודשים אחרונים. המספר ליד נקודה: ק״מ. צבע לפי דופק: ירוק עד 143, כתום 144 עד 150, אדום מעל 150. נקודות דהויות: לפני התוכנית. קו המגמה מריצות התוכנית בלבד.</p>' +
+          '</div>' +
+          '<div class="ds-card p-5 space-y-3">' +
+            '<div class="flex items-center justify-between flex-wrap gap-2">' +
+              '<h3 class="text-base sm:text-lg font-extrabold">קדנס — צעדים לדקה</h3>' +
+              '<span class="ds-chip text-xs">קו מגמה</span>' +
+            '</div><div id="chart-cadence" class="w-full"></div>' +
+            '<div class="flex flex-wrap items-center gap-3 text-xs font-bold" style="color: var(--muted);">' +
+              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1); border: 1px solid var(--border-color);"></span>קצב עד 6:10</span>' +
+              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-4); border: 1px solid var(--border-color);"></span>6:11 עד 6:40</span>' +
+              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-2); border: 1px solid var(--border-color);"></span>איטי מ-6:40</span>' +
+            '</div>' +
+            '<p class="text-xs font-medium" style="color: var(--muted);">ריצות קלות וארוכות של 4 ק״מ ומעלה, קדנס ממוצע של השעון. הקדנס עולה עם הקצב, לכן משווים נקודות באותו צבע (קצב דומה). נקודות דהויות: לפני התוכנית, או ריצה איטית מאוד שכנראה כללה הליכה (לא נכללת בקו המגמה). קו המגמה מריצות התוכנית בלבד (מ-3 ריצות).</p>' +
           '</div>' +
         '</div>' +
       '</section>' +
