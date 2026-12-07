@@ -2633,6 +2633,8 @@
   function renderCadenceChart(data) {
     const container = document.getElementById('chart-cadence');
     if (!container) return;
+    const ins = document.getElementById('cadence-insights');
+    if (ins) ins.innerHTML = buildCadenceInsights(data);
     if (!data || data.length < 2) { emptyChart(container, 'אין עדיין מספיק ריצות עם קדנס'); return; }
 
     const p = getChartPalette();
@@ -2703,6 +2705,47 @@
           '" stroke="' + p.axis + '" stroke-width="1.5" />' +
         xLabelsHtml + dotsHtml +
       '</svg>';
+  }
+
+  // ── תובנות קדנס: כללים קבועים בצד הלקוח (בלי AI ובלי חישוב בשרת)
+  const CAD_BAND_SEC = 20, CAD_UP = 3, CAD_DOWN = 5, CAD_HR_NEAR = 5;
+  function buildCadenceInsights(data) {
+    const valid = (data || []).filter(d => !d.weak);
+    if (valid.length < 3) return '<p class="text-xs font-medium" style="color: var(--muted);">עדיין אין מספיק ריצות עם קדנס כדי להשוות.</p>';
+    const L = valid[valid.length - 1];
+    const band = valid.slice(0, -1).filter(d => Math.abs(d.paceSec - L.paceSec) <= CAD_BAND_SEC);
+    const avg = a => a.reduce((x, d) => x + d.cad, 0) / a.length;
+    const item = (icon, html) => '<div class="flex gap-2 text-sm font-medium"><span>' + icon + '</span><span>' + html + '</span></div>';
+    const num = n => '<span class="font-mono-num" dir="ltr">' + n + '</span>';
+    const rows = [];
+    const head = 'הריצה האחרונה (' + L.label + ', ' + L.typeName + '): קדנס ' + num(L.cad) + ' בקצב ' + num(formatPace(L.paceSec));
+
+    if (band.length < 2) {
+      rows.push(item('ℹ️', head + '. עדיין אין מספיק ריצות בקצב דומה (±' + CAD_BAND_SEC + ' שנ׳) כדי להשוות.'));
+    } else {
+      const base = avg(band), diff = Math.round(L.cad - base);
+      const sg = (diff > 0 ? '+' : diff < 0 ? '−' : '') + Math.abs(diff);
+      if (diff >= CAD_UP) rows.push(item('✅', head + '. ' + num(sg) + ' צעדים לדקה לעומת הממוצע של ' + band.length + ' ריצות בקצב דומה (' + num(Math.round(base)) + '). שיפור.'));
+      else if (diff <= -CAD_DOWN) rows.push(item('⚠️', head + '. ' + num(sg) + ' צעדים לדקה לעומת הממוצע בקצב דומה (' + num(Math.round(base)) + ').'));
+      else rows.push(item('➖', head + '. ' + (diff === 0 ? 'זהה' : 'בערך זהה (' + num(sg) + ')') + ' לממוצע של ' + band.length + ' ריצות בקצב דומה (' + num(Math.round(base)) + ').'));
+
+      // סימן אפשרי לעייפות: ירידה של 5+ באותו קצב ודופק דומה
+      const sameHr = band.filter(d => typeof d.hr === 'number' && typeof L.hr === 'number' && Math.abs(d.hr - L.hr) <= CAD_HR_NEAR);
+      if (sameHr.length >= 1 && L.cad - avg(sameHr) <= -CAD_DOWN) {
+        rows.push(item('🟠', 'סימן אפשרי לעייפות: הקדנס ירד ב-' + num(Math.round(avg(sameHr) - L.cad)) + ' צעדים מול ריצות בקצב ובדופק דומים. כדאי לבדוק שינה, דופק מנוחה והתאוששות לפני העלאת עומס.'));
+      } else {
+        rows.push(item('🟢', 'אין סימן לעייפות בקדנס: אין ירידה של ' + CAD_DOWN + ' צעדים ומעלה באותו קצב ובדופק דומה.'));
+      }
+
+      // שינוי לאורך התקופה בקצב הדומה
+      const seq = band.concat([L]);
+      if (seq.length >= 4) {
+        const h = Math.floor(seq.length / 2), d1 = Math.round(avg(seq.slice(h)) - avg(seq.slice(0, h)));
+        rows.push(item('📈', 'בקצב ' + num(formatPace(L.paceSec - CAD_BAND_SEC) + '–' + formatPace(L.paceSec + CAD_BAND_SEC)) + ' הקדנס בחצי האחרון של הריצות הוא ' +
+          num((d1 > 0 ? '+' : d1 < 0 ? '−' : '') + Math.abs(d1)) + ' צעדים לעומת החצי הראשון (' + seq.length + ' ריצות, מ-' + seq[0].label + ').'));
+      }
+    }
+    return '<div class="ds-subbox p-4 space-y-2.5"><div class="text-xs font-extrabold" style="color: var(--muted);">תובנות קדנס</div>' + rows.join('') + '</div>';
   }
 
   function bindTooltips() {
@@ -3740,6 +3783,7 @@
               '<h3 class="text-base sm:text-lg font-extrabold">קדנס — צעדים לדקה</h3>' +
               '<span class="ds-chip text-xs">קו מגמה</span>' +
             '</div><div id="chart-cadence" class="w-full"></div>' +
+            '<div id="cadence-insights"></div>' +
             '<div class="flex flex-wrap items-center gap-3 text-xs font-bold" style="color: var(--muted);">' +
               '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1); border: 1px solid var(--border-color);"></span>קצב עד 6:10</span>' +
               '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-4); border: 1px solid var(--border-color);"></span>6:11 עד 6:40</span>' +
