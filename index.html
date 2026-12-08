@@ -1994,50 +1994,55 @@
   function weekActualKm(rows) {
     return rows.filter(r => r.type !== 'crossfit' && r.distance_km).reduce((s, r) => s + r.distance_km, 0);
   }
-  /* שיבוץ ריצות השבוע לתאים (איכות / קלה / ארוכה). בסיס: הסוג שנרשם (לפי יום בשבוע).
-     אם יש ריצה "עודפת" ותא אחר ריק (ריצות שהתחלפו), משבצים אותה לתא הריק. תצוגה בלבד, בלי כתיבה ל-DB. */
+  /* שיבוץ ריצות השבוע לתאים (איכות/מבחן · קלה · ארוכה) — אותם כללים כמו בסוכן היומי ("שיוך ריצות לתוכנית").
+     תצוגה בלבד, בלי כתיבה ל-DB. הסוג שנשמר ב-workout_rows קובע: הסוכן כבר מסווג לפי התוכן (מבחן/איכות/ארוכה/קלה),
+     ותיקון ידני של סהר גובר — לכן האתר לא "מקדם" ריצה קלה לתא אחר. מכל סוג נשארת ריצה אחת בתא:
+     איכות — עם הקפות/המהירה · ארוכה — הארוכה · קלה — הכי קרובה לקלה המתוכננת. כל השאר = "ריצה נוספת" (extra). */
   function runHasLaps(r) {
     const d = ilDay(r.ts).getTime();
     return LAPS.some(l => ilDay(l.workout_ts).getTime() === d);
   }
+  function runMinutes(r) {
+    return r.distance_km && r.pace_avg ? r.distance_km * paceToSeconds(r.pace_avg) / 60 : null;
+  }
+  function planTarget(txt) {           // '13 ק״מ קל' → {km:13} · '40 דק׳' → {min:40}
+    const k = /(\d+(?:\.\d+)?)\s*ק[״"]מ/.exec(txt || ''), m = /(\d+)\s*דק/.exec(txt || '');
+    return k ? { km: parseFloat(k[1]) } : m ? { min: +m[1] } : null;
+  }
   function weekSlots(rows, wi) {
     const pl = PLAN[wi] || {};
-    const slots = { quality: [], easy: [], long: [] };
-    const kindOf = { running_quality: 'quality', running_easy: 'easy', running_long: 'long' };
-    rows.filter(r => kindOf[r.type] && r.distance_km >= 2)
-      .sort((a, b) => new Date(a.ts) - new Date(b.ts))
-      .forEach(r => slots[kindOf[r.type]].push(r));
-    const surplus = [];
-    const keepBest = (arr, cmp) => { if (arr.length > 1) { arr.sort(cmp); surplus.push(...arr.splice(1)); } };
-    keepBest(slots.long, (a, b) => b.distance_km - a.distance_km);
-    keepBest(slots.quality, (a, b) => (runHasLaps(b) - runHasLaps(a)) || (paceToSeconds(a.pace_avg) - paceToSeconds(b.pace_avg)));
-    keepBest(slots.easy, (a, b) => new Date(a.ts) - new Date(b.ts));
-    const take = (pick) => {
-      const c = surplus.filter(pick.ok).sort(pick.cmp)[0];
-      if (!c) return null;
-      surplus.splice(surplus.indexOf(c), 1);
-      return c;
-    };
-    if (!slots.long.length) {
-      const m = /(\d+(?:\.\d+)?)\s*ק״מ/.exec(pl.long || '');
-      const minKm = m ? parseFloat(m[1]) * 0.85 : 0;
-      const c = take({ ok: r => r.distance_km >= minKm, cmp: (a, b) => b.distance_km - a.distance_km });
-      if (c) slots.long.push(c);
+    const slots = { quality: [], easy: [], long: [], extra: [] };
+    const runs = rows.filter(r => /^running_/.test(r.type) && r.distance_km >= 2)
+      .sort((a, b) => new Date(a.ts) - new Date(b.ts));
+    const qual = runs.filter(r => r.type === 'running_quality');
+    const longs = runs.filter(r => r.type === 'running_long');
+    let easy = runs.filter(r => r.type === 'running_easy');
+    if (qual.length) {
+      qual.sort((a, b) => (runHasLaps(b) - runHasLaps(a)) || (paceToSeconds(a.pace_avg) - paceToSeconds(b.pace_avg)));
+      slots.quality.push(qual[0]); slots.extra.push(...qual.slice(1));
     }
-    if (!slots.quality.length && pl.qual) {
-      const c = take({ ok: () => true, cmp: (a, b) => (runHasLaps(b) - runHasLaps(a)) || (paceToSeconds(a.pace_avg) - paceToSeconds(b.pace_avg)) });
-      if (c) slots.quality.push(c);
+    if (longs.length) {
+      longs.sort((a, b) => b.distance_km - a.distance_km);
+      slots.long.push(longs[0]); slots.extra.push(...longs.slice(1));
     }
-    if (!slots.easy.length) {
-      const c = take({ ok: () => true, cmp: (a, b) => new Date(a.ts) - new Date(b.ts) });
-      if (c) slots.easy.push(c);
+    if (easy.length) {
+      // הריצה הקלה שהכי תואמת לקלה המתוכננת (קודם משך/מרחק, ובשוויון — המוקדמת)
+      const et = planTarget(pl.easy);
+      const diff = r => !et ? 0 : et.min ? Math.abs((runMinutes(r) || 0) - et.min) : Math.abs(r.distance_km - et.km) * 6;
+      const best = easy.slice().sort((a, b) => (diff(a) - diff(b)) || (new Date(a.ts) - new Date(b.ts)))[0];
+      slots.easy.push(best);
+      slots.extra.push(...easy.filter(r => r !== best));
     }
+    slots.extra.sort((a, b) => new Date(a.ts) - new Date(b.ts));
     slots.cf = rows.filter(r => r.type === 'crossfit');
     return slots;
   }
   function weekCompletions(rows, wi) {
     const sl = weekSlots(rows, wi);
-    return { quality: sl.quality.length > 0, easy: sl.easy.length > 0, long: sl.long.length > 0, cf: sl.cf.length };
+    const extraKm = sl.extra.reduce((a, r) => a + (r.distance_km || 0), 0);
+    return { quality: sl.quality.length > 0, easy: sl.easy.length > 0, long: sl.long.length > 0, cf: sl.cf.length,
+             runs: sl.quality.length + sl.easy.length + sl.long.length + sl.extra.length,
+             extra: sl.extra.length, extraKm: extraKm, extraRows: sl.extra };
   }
 
   function calcScore(allRows, byWeek, currentWeekIdx) {
@@ -2416,6 +2421,8 @@
         t.push(li('✅', 'בוצע: ' + typeLabel(r.type) +
           (r.distance_km ? ' ' + r.distance_km.toFixed(1) + ' ק״מ' : '') +
           (r.pace_avg ? ' בקצב ' + r.pace_avg : '') + (r.avg_hr ? ' · דופק ' + r.avg_hr : '')));
+        if (completions.extraRows && completions.extraRows.indexOf(r) >= 0)
+          t.push(li('➕', 'ריצה נוספת מעבר לתוכנית (' + r.distance_km.toFixed(1) + ' ק״מ). נספרת בנפח, לא מחליפה ריצת מפתח.'));
         if (r.type === 'running_long' && pl) {
           const m = pl.long.match(/(\d+) ק[״"]מ/);
           if (m) {
@@ -2432,20 +2439,40 @@
     if (todayPlan && todayPlan.kind === 'rest' && !todayRows.length) t.push(li('😴', 'שבת היא יום מנוחה. שתייה, שינה ומתיחות קלות.'));
     if (rhrLevelTxt) t.push(li('', rhrLevelTxt + (st.stale ? ' · המדידה האחרונה ישנה' : '')));
 
-    // ── מחר
+    // ── נשאר השבוע (במקום "מחר")
+    const KDOW = { quality: 1, easy: 3, long: 5 };
+    const wkStart = pl ? new Date(pl.start + 'T00:00:00') : today;
+    const wkSun = new Date(wkStart.getTime() - wkStart.getDay() * DAY_MS);
+    const kindDate = k => new Date(wkSun.getTime() + KDOW[k] * DAY_MS);
+    const wkEnd = new Date(wkSun.getTime() + 6 * DAY_MS);
     const m = [];
-    if (tomPlan) {
-      m.push(li('📋', '<b>' + tomPlan.label + '</b> — ' + tomPlan.desc));
-      if (tomPlan.kind === 'cf' && ranKm >= 10) m.push(li('🦵', 'אחרי ' + ranKm.toFixed(0) + ' ק״מ היום: קרוספיט בעצימות נמוכה לרגליים, בלי קפיצות ובלי סקוואט כבד.'));
-      if (tomPlan.kind === 'quality') m.push(li('💡', 'חימום מלא של 15 דקות, שתייה של 500 מ״ל לפחות.'));
-      if (tomPlan.kind === 'long') m.push(li('💡', 'שמור על דופק מתחת ל-145 ועל קצב קל.'));
-      if (st && st.level === 'high' && (tomPlan.kind === 'quality' || tomPlan.kind === 'long'))
+    if (pl) {
+      const left = ['quality', 'easy', 'long']
+        .filter(k => !(k === 'quality' && !pl.qual) && !completions[k] && !(k === 'long' && curWi === 15))
+        .map(k => ({ k: k, d: kindDate(k) < wkStart ? wkStart : kindDate(k) }))
+        .sort((x, y) => x.d - y.d);
+      const kName = k => k === 'quality' ? (pl.qd && pl.qd.test ? 'מבחן' : 'ריצת איכות') : KIND_LABEL[k];
+      const kDesc = k => k === 'quality' ? pl.qual : k === 'easy' ? pl.easy : pl.long;
+      left.forEach(x => {
+        const dd = dayDiff(x.d, today);
+        const when = dd < 0 ? 'תוכנן ליום ' + HE_DAYS[x.d.getDay()] + ' ' + fmtDM(x.d) + ', עוד לא בוצע — ' + (today.getDay() === 6 ? 'אפשר עוד היום' : 'אפשר עד שבת')
+          : dd === 0 ? 'מתוכנן להיום' : dd === 1 ? 'מחר, יום ' + HE_DAYS[x.d.getDay()] + ' ' + fmtDM(x.d)
+          : 'יום ' + HE_DAYS[x.d.getDay()] + ' ' + fmtDM(x.d);
+        const isT = x.k === 'quality' && pl.qd && pl.qd.test;
+        m.push(li(x.k === 'quality' ? '🎯' : x.k === 'long' ? '🏃' : '👟', '<b>' + (isT ? pl.qual : kName(x.k)) + '</b>' + (isT ? '' : ' — ' + kDesc(x.k)) + ' · ' + when));
+      });
+      const cfLeft = Math.max(0, pl.cf - completions.cf);
+      if (cfLeft) m.push(li('🏋️', 'קרוספיט: ' + completions.cf + ' מתוך ' + pl.cf + ' בוצעו, נשאר' + (cfLeft > 1 ? 'ו ' + cfLeft : ' 1') + '.'));
+      if (!left.length && !cfLeft) m.push(li('🎉', 'כל אימוני השבוע בוצעו. שאר הימים: מנוחה או ריצה קלה קצרה בלבד.'));
+      if (left.length && left[0].k === 'quality') m.push(li('💡', 'לפני ' + kName('quality') + ': חימום מלא של 15 דקות, שתייה של 500 מ״ל לפחות.'));
+      if (left.some(x => x.k === 'long')) m.push(li('💡', 'בארוכה: דופק מתחת ל-145 וקצב קל.'));
+      if (tomPlan && tomPlan.kind === 'cf' && ranKm >= 10) m.push(li('🦵', 'אחרי ' + ranKm.toFixed(0) + ' ק״מ היום: קרוספיט מחר בעצימות נמוכה לרגליים, בלי קפיצות ובלי סקוואט כבד.'));
+      if (st && st.level === 'high' && left.some(x => x.k === 'quality' || x.k === 'long'))
         m.push(li('🔴', 'בגלל דופק המנוחה הגבוה: אם תתעורר עייף, החלף לריצה קלה או נוח.'));
     }
-    const wiTom = getWeekOf(tomorrow), wiAfter = getWeekOf(dayAfter);
-    if (wiAfter > wiTom || (wiTom > curWi)) {
-      const nw = PLAN[Math.max(wiTom, wiAfter)];
-      m.push(li('🗓️', 'מחרתיים (יום ' + HE_DAYS[dayAfter.getDay()] + ') מתחיל שבוע ' + nw.week + (nw.qual ? ': ' + nw.qual : '') + '.'));
+    if (dayDiff(wkEnd, today) <= 1 && PLAN[curWi + 1]) {
+      const nw = PLAN[curWi + 1];
+      m.push(li('🗓️', 'ביום ראשון ' + fmtDM(new Date(nw.start + 'T00:00:00')) + ' מתחיל שבוע ' + nw.week + (nw.qual ? ': ' + nw.qual : '') + '.'));
     }
 
     // ── לתוכנית בכלל
@@ -2453,22 +2480,42 @@
     if (pl) {
       const wk = weekActualKm(byWeek[curWi] || []);
       const pct = Math.round(wk / pl.km * 100);
-      g.push(li('📏', 'נפח השבוע: ' + wk.toFixed(1) + ' מתוך ' + pl.km + ' ק״מ (' + pct + '%)' +
-        (pct > 115 ? '. מעל התוכנית, אל תוסיף עוד.' : pct < 70 ? '. מתחת לתוכנית.' : '.')));
-      const left = [];
-      if (!completions.quality && pl.qual) left.push('איכות');
-      if (!completions.easy) left.push('קלה');
-      if (!completions.long) left.push('ארוכה');
-      g.push(li(left.length ? '⏳' : '🎉', left.length ? 'נשארו השבוע: ריצה ' + left.join(', ') + '.' : 'כל ריצות השבוע בוצעו.'));
+      // כמה ק״מ היו אמורים להיות עד היום: הארוכה לפי התוכנית, והשאר מתחלק בין איכות לקלה.
+      // ריצה שמתוכננת להיום נספרת רק אם כבר רצו היום.
+      const longKm = (planTarget(pl.long) || {}).km || 0;
+      const kinds = pl.qual ? ['quality', 'easy'] : ['easy'];
+      const shareKm = Math.max(0, pl.km - longKm) / kinds.length;
+      const planKm = { quality: pl.qual ? shareKm : 0, easy: shareKm, long: longKm };
+      let dueKm = 0;
+      ['quality', 'easy', 'long'].forEach(k => {
+        const d = kindDate(k), dd = dayDiff(d, today);
+        if (d >= wkStart && (dd < 0 || (dd === 0 && ranKm > 0))) dueKm += planKm[k];
+      });
+      let rel;
+      if (pct > 115) rel = '. כבר מעל התוכנית של כל השבוע — אל תוסיף עוד.';
+      else if (dueKm < 0.5) rel = wk > 0 ? '. עוד לא תוכננה ריצה עד היום, אתה לפני התוכנית.' : '.';
+      else {
+        const r = wk / dueKm;
+        rel = '. עד היום תוכננו כ-' + Math.round(dueKm) + ' ק״מ — ' +
+          (r >= 1.15 ? 'אתה לפני התוכנית.' : r >= 0.85 ? 'בדיוק לפי התוכנית.' : 'מתחת לתוכנית עד עכשיו.');
+      }
+      g.push(li('📏', 'נפח השבוע: ' + wk.toFixed(1) + ' מתוך ' + pl.km + ' ק״מ (' + pct + '%)' + rel));
+      if (completions.extra) g.push(li('➕', 'ריצות נוספות השבוע: ' + completions.extra + ' (' + completions.extraKm.toFixed(1) + ' מתוך ' + wk.toFixed(1) + ' ק״מ). נספרות בנפח, לא מחליפות ריצת מפתח.'));
     }
     g.push(li('📈', 'נפח מצטבר מתחילת התוכנית: ' + s.totalActual + ' מתוך ' + s.totalPlanned + ' ק״מ (' + s.volumeAdherence + '%).'));
-    const ms = PLAN.find(w => w.week > curWi && /מבחן/.test((w.qual || '') + ' ' + (w.long || '')));
+    const isTestWk = w => /מבחן/.test((w.qual || '') + ' ' + (w.long || ''));
+    const curTestOpen = pl && isTestWk(pl) && !completions.quality;
+    const ms = curTestOpen ? pl : PLAN.find(w => w.week > curWi && isTestWk(w));
     if (ms) {
-      const dd = dayDiff(new Date(ms.start + 'T00:00:00'), today);
-      g.push(li('🎯', 'המבחן הקרוב: ' + (/מבחן/.test(ms.qual || '') ? ms.qual : ms.long) + ' בשבוע ' + ms.week + ' (עוד ' + dd + ' ימים).'));
+      const testName = /מבחן/.test(ms.qual || '') ? ms.qual : ms.long;
+      if (ms === pl) g.push(li('🎯', 'המבחן הקרוב: ' + testName + ' — השבוע (שבוע ' + ms.week + '), עוד לא בוצע.'));
+      else {
+        const dd = dayDiff(new Date(ms.start + 'T00:00:00'), today);
+        g.push(li('🎯', 'המבחן הקרוב: ' + testName + ' בשבוע ' + ms.week + ' (עוד ' + dd + ' ימים).'));
+      }
     }
     const nxt = PLAN[curWi + 1];
-    if (nxt) { const nt = nxt.label.split('–').slice(1).join('').trim(); g.push(li('➡️', 'שבוע ' + nxt.week + (nt ? ' (' + nt + ')' : '') + ': ' + nxt.km + ' ק״מ מתוכננים.')); }
+    if (nxt) { const nt = nxt.label.split('–').slice(1).join('').trim(); g.push(li('➡️', 'השבוע הבא — שבוע ' + nxt.week + ' (' + ltr(nxt.dates) + (nt ? ', ' + nt : '') + '): ' + nxt.km + ' ק״מ מתוכננים.')); }
 
     const col = (title, sub, items) =>
       '<div class="ds-subbox p-4 space-y-2.5">' +
@@ -2484,8 +2531,8 @@
         '</button>' +
         '<div id="insights-body" class="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 sm:p-5" style="' + (INSIGHTS_OPEN ? '' : 'display:none; ') + 'border-top: var(--border-w) solid var(--border-color);">' +
           col('היום', 'יום ' + HE_DAYS[today.getDay()] + ' ' + fmtDM(today), t) +
-          col('מחר', 'יום ' + HE_DAYS[tomorrow.getDay()] + ' ' + fmtDM(tomorrow), m) +
-          col('לתוכנית בכלל', 'סיכום', g) +
+          col('נשאר השבוע', 'עד ' + fmtDM(wkEnd), m) +
+          col('לתוכנית בכלל', pl ? 'שבוע ' + pl.week : 'סיכום', g) +
         '</div>' +
       '</section>'
     );
@@ -3284,7 +3331,7 @@
         '<p class="text-sm font-bold">' + plannedText(pl, kind) + '</p>' +
       '</div>' +
       (wRows.length ? wRows.map(r => (kind !== 'cf' && r.type !== meta.type
-          ? '<p class="text-xs font-bold" style="color: var(--warn);">⚠️ הריצה בוצעה ביום אחר מהמתוכנן והותאמה לתא הזה</p>' : '') + rowCard(r)).join('')
+          ? '<p class="text-xs font-bold" style="color: var(--muted);">ℹ️ שובצה לתא הזה לפי התוכן שלה (מרחק, קצב), לא לפי היום בשבוע</p>' : '') + rowCard(r)).join('')
         : '<p class="text-sm" style="color: var(--muted);">' +
           (st === 'future' ? 'אין עדיין נתונים לשבוע הזה.' : 'לא נמצאה פעילות מסוג זה בשבוע הזה.') + '</p>') +
       '<div>' + backToWeekBtn(wi) + '</div>');
@@ -3309,7 +3356,8 @@
     if (started) {
       tiles.push(statTile('בפועל', actual.toFixed(1), 'ק״מ'));
       tiles.push(statTile('עמידה בנפח', pct + '%', ''));
-      tiles.push(statTile('ריצות', runs.length, 'בשבוע'));
+      tiles.push(statTile('ריצות', comp.runs, comp.extra ? 'מתוכן ' + comp.extra + (comp.extra > 1 ? ' נוספות' : ' נוספת') : 'בשבוע'));
+      if (comp.extra) tiles.push(statTile('ריצות נוספות', comp.extraKm.toFixed(1), 'ק״מ מתוך ' + actual.toFixed(1)));
     }
     if (avgHr) tiles.push(statTile('דופק ממוצע בריצות', avgHr, 'פעימות / דק׳'));
     if (rhr) tiles.push(statTile('דופק מנוחה ממוצע', rhr, 'פעימות / דק׳'));
@@ -3329,7 +3377,8 @@
     const activities = wRows.length
       ? wRows.map(r =>
           '<button type="button" class="ds-subbox detail-row-btn" data-act="row:' + DETAIL_ROWS.indexOf(r) + '">' +
-            '<span class="text-sm font-bold">' + typeIcon(r.type) + ' ' + typeLabel(r.type) + '</span>' +
+            '<span class="text-sm font-bold">' + typeIcon(r.type) + ' ' + typeLabel(r.type) +
+              (comp.extraRows.indexOf(r) >= 0 ? ' <span class="ds-chip text-xs py-0 px-2">➕ מעבר לתוכנית</span>' : '') + '</span>' +
             '<span class="text-xs font-mono-num" style="color: var(--muted);">' + shortDate(r.ts) +
               (r.distance_km ? ' · ' + Number(r.distance_km).toFixed(2) + ' ק״מ' : '') + '</span>' +
           '</button>').join('')
@@ -3558,6 +3607,11 @@
         '<td class="font-mono-num text-xs">' + pl.dates + '</td>' +
         '<td class="font-mono-num">' + pl.km + ' ק״מ</td>' +
         '<td class="font-mono-num">' + ((isPast || isCurrent) ? actual.toFixed(1) + ' ק״מ' : '—') + '</td>' +
+        '<td class="text-xs"' + actAttr('week:' + pl.week) + '>' + ((isPast || isCurrent)
+          ? '<span class="font-mono-num font-bold">' + comp.runs + '</span> ריצות' +
+            (comp.extra ? '<span style="display:block; color: var(--muted);">➕ ' + comp.extra + ' נוספ' + (comp.extra > 1 ? 'ות' : 'ת') + ' · ' +
+              '<span class="font-mono-num">' + comp.extraKm.toFixed(1) + '</span> מתוך <span class="font-mono-num">' + actual.toFixed(1) + '</span> ק״מ</span>' : '')
+          : '—') + '</td>' +
         kcell('quality', mark(comp.quality, 'quality')) +
         kcell('easy', mark(comp.easy, 'easy')) +
         kcell('long', (pl.week === 15 ? '🏁' : mark(comp.long, 'long'))) +
@@ -3807,7 +3861,7 @@
         '</div>' +
         '<p class="table-scroll-hint text-xs font-medium" style="color: var(--muted);">👈 גלול הצידה לצפייה בכל העמודות · לחיצה על שבוע או על ✅/❌ פותחת פירוט</p>' +
         '<div class="ds-table-wrap"><table class="ds-table"><thead><tr>' +
-          '<th>שבוע</th><th>תאריכים</th><th>ק״מ מתוכנן</th><th>ק״מ בפועל</th>' +
+          '<th>שבוע</th><th>תאריכים</th><th>ק״מ מתוכנן</th><th>ק״מ בפועל</th><th>ריצות בשבוע</th>' +
           '<th>ריצת איכות</th><th>ריצה קלה</th><th>ריצה ארוכה</th><th>CF</th><th>עמידה</th>' +
         '</tr></thead><tbody>' + tableRows + '</tbody></table></div>' +
       '</section>';
