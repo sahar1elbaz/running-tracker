@@ -2872,7 +2872,15 @@
           if (cur) { recs.push(l); cur = null; }
         } else { cur = null; }
       });
-      const S = sets.map((grp, k) => {
+      // במבחן: רק קטע המבחן עצמו נספר (בלי הסטריידים שלפניו), מפוצל להקפות של הקילומטרים
+      let useSets = sets, useRecs = recs;
+      if (qd && qd.test && sets.length) {
+        const gm = g => g.reduce((a, l) => a + l.m, 0);
+        const main = sets.reduce((best, g) => gm(g) > gm(best) ? g : best, sets[0]);
+        useSets = main.map(l => [l]);
+        useRecs = [];
+      }
+      const S = useSets.map((grp, k) => {
         const m = grp.reduce((a, l) => a + l.m, 0), sec = grp.reduce((a, l) => a + l.sec, 0);
         return {
           n: k + 1, m: m, sec: sec, pace: m ? sec / m * 1000 : null,
@@ -2880,7 +2888,7 @@
           hrMax: Math.max.apply(null, grp.map(l => l.hrMax || 0)) || null
         };
       });
-      const R = recs.map((l, k) => ({
+      const R = useRecs.map((l, k) => ({
         n: k + 1, m: l.m, sec: l.sec, hrAvg: l.hrAvg, hrMax: l.hrMax,
         drop: (S[k] && S[k].hrMax != null && l.hrAvg != null) ? S[k].hrMax - l.hrAvg : null
       }));
