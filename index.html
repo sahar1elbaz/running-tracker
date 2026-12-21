@@ -2045,13 +2045,33 @@
              extra: sl.extra.length, extraKm: extraKm, extraRows: sl.extra };
   }
 
+  /* כמה ק״מ מתוכנית השבוע היו אמורים להתבצע עד היום: הארוכה לפי התוכנית, והשאר מתחלק בין איכות לקלה.
+     ריצה שמתוכננת להיום נספרת רק אם כבר רצו היום. */
+  function plannedDueKm(pl, weekRows) {
+    const today = todayStart();
+    const ranToday = weekRows.some(r => r.type !== 'crossfit' && r.distance_km && ilDay(r.ts).getTime() === today.getTime());
+    const wkStart = new Date(pl.start + 'T00:00:00');
+    const wkSun = new Date(wkStart.getTime() - wkStart.getDay() * DAY_MS);
+    const longKm = (planTarget(pl.long) || {}).km || 0;
+    const kinds = pl.qual ? ['quality', 'easy'] : ['easy'];
+    const shareKm = Math.max(0, pl.km - longKm) / kinds.length;
+    const planKm = { quality: pl.qual ? shareKm : 0, easy: shareKm, long: longKm };
+    const dow = { quality: 1, easy: 3, long: 5 };
+    let due = 0;
+    Object.keys(dow).forEach(k => {
+      const d = new Date(wkSun.getTime() + dow[k] * DAY_MS), dd = dayDiff(d, today);
+      if (d >= wkStart && (dd < 0 || (dd === 0 && ranToday))) due += planKm[k];
+    });
+    return due;
+  }
+
   function calcScore(allRows, byWeek, currentWeekIdx) {
     let totalPlanned = 0, totalActual = 0;
     for (let i = 0; i <= currentWeekIdx; i++) {
-      totalPlanned += PLAN[i].km;
+      totalPlanned += i < currentWeekIdx ? PLAN[i].km : plannedDueKm(PLAN[i], byWeek[i] || []);
       totalActual += weekActualKm(byWeek[i] || []);
     }
-    const volumeAdherence = totalPlanned > 0 ? Math.min(1, totalActual / totalPlanned) : 0;
+    const volumeAdherence = totalPlanned > 0 ? Math.min(1, totalActual / totalPlanned) : (totalActual > 0 ? 1 : 0);
 
     const easyRuns = allRows
       .filter(r => r.type === 'running_easy' && r.pace_avg && r.avg_hr && new Date(r.ts) >= EASY_TREND_FROM)
@@ -2480,17 +2500,7 @@
     if (pl) {
       const wk = weekActualKm(byWeek[curWi] || []);
       const pct = Math.round(wk / pl.km * 100);
-      // כמה ק״מ היו אמורים להיות עד היום: הארוכה לפי התוכנית, והשאר מתחלק בין איכות לקלה.
-      // ריצה שמתוכננת להיום נספרת רק אם כבר רצו היום.
-      const longKm = (planTarget(pl.long) || {}).km || 0;
-      const kinds = pl.qual ? ['quality', 'easy'] : ['easy'];
-      const shareKm = Math.max(0, pl.km - longKm) / kinds.length;
-      const planKm = { quality: pl.qual ? shareKm : 0, easy: shareKm, long: longKm };
-      let dueKm = 0;
-      ['quality', 'easy', 'long'].forEach(k => {
-        const d = kindDate(k), dd = dayDiff(d, today);
-        if (d >= wkStart && (dd < 0 || (dd === 0 && ranKm > 0))) dueKm += planKm[k];
-      });
+      const dueKm = plannedDueKm(pl, byWeek[curWi] || []);
       let rel;
       if (pct > 115) rel = '. כבר מעל התוכנית של כל השבוע — אל תוסיף עוד.';
       else if (dueKm < 0.5) rel = wk > 0 ? '. עוד לא תוכננה ריצה עד היום, אתה לפני התוכנית.' : '.';
@@ -2502,7 +2512,7 @@
       g.push(li('📏', 'נפח השבוע: ' + wk.toFixed(1) + ' מתוך ' + pl.km + ' ק״מ (' + pct + '%)' + rel));
       if (completions.extra) g.push(li('➕', 'ריצות נוספות השבוע: ' + completions.extra + ' (' + completions.extraKm.toFixed(1) + ' מתוך ' + wk.toFixed(1) + ' ק״מ). נספרות בנפח, לא מחליפות ריצת מפתח.'));
     }
-    g.push(li('📈', 'נפח מצטבר מתחילת התוכנית: ' + s.totalActual + ' מתוך ' + s.totalPlanned + ' ק״מ (' + s.volumeAdherence + '%).'));
+    g.push(li('📈', 'נפח מצטבר מתחילת התוכנית: ' + s.totalActual + ' ק״מ, מול ' + s.totalPlanned + ' שתוכננו עד היום (' + s.volumeAdherence + '%).'));
     const isTestWk = w => /מבחן/.test((w.qual || '') + ' ' + (w.long || ''));
     const curTestOpen = pl && isTestWk(pl) && !completions.quality;
     const ms = curTestOpen ? pl : PLAN.find(w => w.week > curWi && isTestWk(w));
@@ -3674,7 +3684,7 @@
               '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>עמידה בנפח (40%)</span>' +
                 '<span class="font-mono-num">' + s.volumeAdherence + '%</span></div>' +
               '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + s.volumeAdherence + '%; background: var(--accent);"></div></div>' +
-              '<p class="text-xs" style="color: var(--muted);">' + s.totalActual + ' / ' + s.totalPlanned + ' ק״מ</p>' +
+              '<p class="text-xs" style="color: var(--muted);">' + s.totalActual + ' / ' + s.totalPlanned + ' ק״מ (מתוכנן עד היום)</p>' +
             '</div>' +
             '<div class="space-y-1.5">' +
               '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>מגמת ריצות קלות (35%)</span>' +
