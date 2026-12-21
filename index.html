@@ -1066,6 +1066,22 @@
       .modal-backdrop { padding: 0.6rem; align-items: flex-end; }
       .modal-box { max-height: 88vh; border-radius: var(--radius-card) var(--radius-card) 0 0; }
     }
+  
+    /* ==========================================================================
+       סקשנים שנפתחים ונסגרים
+       ========================================================================== */
+    .acc { overflow: hidden; }
+    .acc > summary { display: flex; align-items: center; gap: 12px; padding: 16px; cursor: pointer; list-style: none; }
+    .acc > summary::-webkit-details-marker { display: none; }
+    .acc > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+    .acc-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .acc-title small { color: var(--muted); font-size: 0.8rem; }
+    .acc-chev { transition: transform .2s; }
+    .acc[open] > summary .acc-chev { transform: rotate(180deg); }
+    .acc-body { padding: 16px; border-top: var(--border-w) solid var(--border-color); }
+    .acc-body > * + * { margin-top: 16px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; }
+    .dot-g { background: var(--success); } .dot-o { background: var(--warn); } .dot-r { background: var(--danger); }
   </style>
 </head>
 <body>
@@ -1398,7 +1414,8 @@
   let LAST_ROWS = [];
   let TESTS = [];         // שורות גולמיות מטבלת test_results
   let FORMULA_OPEN = false;
-  let INSIGHTS_OPEN = false;
+  const OPEN_SECS = new Set(['last']);   // אילו סקשנים פתוחים (נשמר בין רינדורים)
+  let TYPE_TAB = 'quality';
   let IS_DEMO = false;
   let IS_VIEWER = false; // viewer = read-only: no editing of any field
   let DATA_UID = null; // whose training data is shown: own id, or the athlete a viewer is linked to
@@ -2640,19 +2657,11 @@
         '<span class="ds-chip font-mono-num text-xs">' + sub + '</span></div>' +
         '<ul class="space-y-2 text-sm font-medium">' + (items.join('') || '<li style="color: var(--muted);">אין מה להציג.</li>') + '</ul>' +
       '</div>';
-    return (
-      '<section class="ds-card overflow-hidden">' +
-        '<button id="insights-toggle" type="button" aria-expanded="' + INSIGHTS_OPEN + '" class="w-full flex items-center justify-between gap-3 p-4 sm:p-5 cursor-pointer text-right" style="color: var(--ink); background: transparent;">' +
-          '<span class="text-lg sm:text-xl font-black">💡 תובנות והנחיות</span>' +
-          '<span id="insights-chevron" class="font-mono-num text-lg" style="display:inline-block; transition: transform .2s; transform: rotate(' + (INSIGHTS_OPEN ? 180 : 0) + 'deg);">▾</span>' +
-        '</button>' +
-        '<div id="insights-body" class="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 sm:p-5" style="' + (INSIGHTS_OPEN ? '' : 'display:none; ') + 'border-top: var(--border-w) solid var(--border-color);">' +
-          col('היום', 'יום ' + HE_DAYS[today.getDay()] + ' ' + fmtDM(today), t) +
-          col('נשאר השבוע', 'עד ' + fmtDM(wkEnd), m) +
-          col('לתוכנית בכלל', pl ? 'שבוע ' + pl.week : 'סיכום', g) +
-        '</div>' +
-      '</section>'
-    );
+    return {
+      today: col('היום', 'יום ' + HE_DAYS[today.getDay()] + ' ' + fmtDM(today), t),
+      left: col('נשאר השבוע', 'עד ' + fmtDM(wkEnd), m),
+      plan: col('לתוכנית בכלל', pl ? 'שבוע ' + pl.week : 'סיכום', g)
+    };
   }
 
   function renderVolumeBarChart(data) {
@@ -3653,7 +3662,7 @@
     GARMIN_PENDING = GW;
     const weekBlock = buildWeekBanner(curWi, curWeekKm);
     const nextCard = next ? (
-      '<div class="lg:col-span-7 ds-card p-5 space-y-5">' +
+      '<div class="ds-subbox p-4 space-y-5">' +
         '<div class="flex flex-wrap items-start justify-between gap-3">' +
           '<div>' +
             '<span class="ds-chip ds-chip-accent text-xs mb-1.5">האימון הבא 🏃</span>' +
@@ -3766,6 +3775,104 @@
       '</tr>';
     }).join('');
 
+    const ins = buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows));
+    const dot = lv => lv ? '<i class="dot dot-' + lv + '" aria-hidden="true"></i>' : '';
+    const sec = (id, icon, title, line, lv, body) =>
+      '<details class="ds-card acc" id="sec-' + id + '" data-sec="' + id + '"' + (OPEN_SECS.has(id) ? ' open' : '') + '>' +
+        '<summary><span class="text-xl" aria-hidden="true">' + icon + '</span>' +
+          '<span class="acc-title"><span class="text-base sm:text-lg font-black">' + dot(lv) + title + '</span><small>' + line + '</small></span>' +
+          '<span class="acc-chev font-mono-num" aria-hidden="true">▾</span></summary>' +
+        '<div class="acc-body">' + body + '</div>' +
+      '</details>';
+    const chartCard = (title, chip, id, note, extra) =>
+      '<div class="ds-subbox p-3 sm:p-4 space-y-3">' +
+        '<div class="flex items-center justify-between flex-wrap gap-2"><h3 class="text-base font-extrabold">' + title + '</h3>' + chip + '</div>' +
+        '<div id="' + id + '" class="w-full"></div>' + (extra || '') +
+        (note ? '<p class="text-xs font-medium" style="color: var(--muted);">' + note + '</p>' : '') +
+      '</div>';
+
+    // ── מדדים עליונים
+    const rhrPts = rhrDailyPoints(rows), rhrSt = rhrStatus(rhrPts);
+    const rhrLv = rhrSt ? (rhrSt.level === 'high' ? 'r' : rhrSt.level === 'warn' ? 'o' : 'g') : '';
+    const qLast = QRUNS.length ? QRUNS[QRUNS.length - 1] : null;
+    const verdictLv = v => !v ? '' : /success/.test(v.cls) ? 'g' : /warn/.test(v.cls) ? 'o' : /danger/.test(v.cls) ? 'r' : '';
+    const test5 = TESTS.filter(t => +t.distance_km === 5).sort((a, b) => String(b.test_date).localeCompare(String(a.test_date)))[0];
+    const dueKm = curPlan ? plannedDueKm(curPlan, curRows) : 0;
+    const weekLv = dueKm < 0.5 || curWeekKm / dueKm >= 0.85 ? 'g' : curWeekKm / dueKm >= 0.6 ? 'o' : 'r';
+    const kpi = (label, value, lv, act) =>
+      '<div class="ds-card ds-card-hover p-4"' + actAttr(act) + '>' +
+        '<span class="text-xs font-bold" style="color: var(--muted);">' + dot(lv) + label + '</span>' +
+        '<div class="mt-2"><span class="font-mono-num text-2xl sm:text-3xl font-bold">' + value + '</span></div>' +
+      '</div>';
+    const kpis =
+      '<section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4" aria-label="מדדים חשובים">' +
+        kpi('דופק מנוחה אחרון', rhr != null ? rhr : '—', rhr == null ? '' : rhr >= 61 ? 'r' : rhr >= 56 ? 'o' : 'g', rowAct(rhrRow)) +
+        kpi('ממוצע דופק 7 ימים', rhrSt ? rhrSt.avg7 : '—', rhrLv, 'week:' + curWi) +
+        kpi('VO2max', vo2 != null ? vo2 : '—', '', rowAct(vo2Row)) +
+        kpi('ק״מ השבוע', ltr(curWeekKm.toFixed(1) + ' / ' + (curPlan ? curPlan.km : '?')), weekLv, 'week:' + curWi) +
+        kpi('מבחן 5 ק״מ', test5 ? fmtTestTime(test5.time_sec) : '—', !test5 ? '' : s.testScore >= 70 ? 'g' : s.testScore >= 40 ? 'o' : 'r', null) +
+        kpi('קצב איכות אחרון', qLast && qLast.avgPace != null ? formatPace(qLast.avgPace) : curPaceStr, qLast ? verdictLv(qLast.verdict) : '', qualityAct) +
+      '</section>';
+
+    // ── הריצה האחרונה
+    const lastRun = rows.filter(r => r.type !== 'crossfit').sort((a, b) => new Date(b.ts) - new Date(a.ts))[0] || null;
+    const qMatch = lastRun && lastRun.type === 'running_quality' && qLast && ilDateKey(lastRun.ts) === ilDateKey(qLast.date) ? qLast : null;
+    const lastLine = !lastRun ? 'אין עדיין ריצות' :
+      shortDate(lastRun.ts) + ' · ' + typeLabel(lastRun.type) +
+      (qMatch && qMatch.avgPace != null && qMatch.target != null
+        ? ' · ' + ltr(formatPace(qMatch.avgPace)) + ' מול ' + ltr(formatPace(qMatch.target)) + ' · ' + qMatch.verdict.label
+        : (lastRun.distance_km ? ' · ' + lastRun.distance_km.toFixed(1) + ' ק״מ' : '') + (lastRun.pace_avg ? ' · ' + ltr(lastRun.pace_avg) : ''));
+    const lastBody =
+      (lastRun ?
+        '<div class="ds-subbox p-4 space-y-2"' + actAttr(rowAct(lastRun)) + '>' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<span class="text-base sm:text-lg font-extrabold">' + typeIcon(lastRun.type) + ' ' + typeLabel(lastRun.type) + '</span>' +
+            '<span class="ds-chip font-mono-num text-xs link-date">' + shortDate(lastRun.ts) + '</span>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-baseline gap-4 pt-1">' +
+            (lastRun.distance_km ? '<div><span class="font-mono-num text-3xl font-bold" style="color: var(--accent);">' + lastRun.distance_km.toFixed(2) + '</span><span class="text-sm font-bold mr-1">ק״מ</span></div>' : '') +
+            (lastRun.pace_avg ? '<div class="text-sm font-bold">קצב <span class="font-mono-num text-base">' + lastRun.pace_avg + '</span> / ק״מ</div>' : '') +
+            (lastRun.avg_hr ? '<div class="text-sm font-bold">דופק <span class="font-mono-num text-base">' + lastRun.avg_hr + '</span></div>' : '') +
+          '</div>' +
+          '<p class="text-xs pt-1" style="color: var(--muted);">' + formatDate(lastRun.ts) + '</p>' +
+        '</div>'
+        : '<div class="ds-subbox p-4 text-sm" style="color: var(--muted);">אין עדיין ריצות.</div>') +
+      (qMatch && qMatch.sets.length ?
+        '<div class="ds-table-wrap"><table class="ds-table" style="min-width:0"><thead><tr><th>מרווח</th><th>קצב</th><th>מול היעד (שנ׳)</th><th>דופק</th></tr></thead><tbody>' +
+          qMatch.sets.map(x => '<tr><td class="font-mono-num">' + x.n + '</td><td class="font-mono-num font-bold">' + formatPace(x.pace) + '</td>' +
+            '<td>' + (x.dev != null ? qNum((x.dev > 0 ? '+' : '') + Math.round(x.dev)) + ' ' + qStatusChip(x.status) : '—') + '</td>' +
+            '<td class="font-mono-num">' + (x.hrAvg != null ? Math.round(x.hrAvg) : '—') + '</td></tr>').join('') +
+        '</tbody></table></div>' : '') +
+      '<div class="space-y-2"><p class="text-xs font-bold" style="color: var(--muted);">מצב השבוע</p><div class="flex flex-wrap gap-2">' + weekChips + '</div></div>';
+
+    const planBody = ins.plan +
+      chartCard('נפח שבועי מול תוכנית', '<div class="flex items-center gap-3 text-xs font-bold" style="color: var(--muted);">' +
+          '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--chart-3); border: 1px solid var(--border-color);"></span>מתוכנן</span>' +
+          '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--chart-1); border: 1px solid var(--border-color);"></span>בפועל</span></div>', 'chart-volume', '') +
+      chartCard('VO2max', '<span class="ds-chip text-xs">לפי שבוע</span>', 'chart-vo2', '') +
+      chartCard('קדנס — צעדים לדקה', '<span class="ds-chip text-xs">קו מגמה</span>', 'chart-cadence', 'ריצות קלות וארוכות של 4 ק״מ ומעלה, קדנס ממוצע של השעון. הקדנס עולה עם הקצב, לכן משווים נקודות באותו צבע (קצב דומה). נקודות דהויות: לפני התוכנית, או ריצה איטית מאוד שכנראה כללה הליכה (לא נכללת בקו המגמה). קו המגמה מריצות התוכנית בלבד (מ-3 ריצות).', '<div id="cadence-insights"></div>' +
+        '<div class="flex flex-wrap items-center gap-3 text-xs font-bold" style="color: var(--muted);">' +
+              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1); border: 1px solid var(--border-color);"></span>קצב עד 6:10</span>' +
+              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-4); border: 1px solid var(--border-color);"></span>6:11 עד 6:40</span>' +
+              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-2); border: 1px solid var(--border-color);"></span>איטי מ-6:40</span>' +
+            '</div>') +
+      '<section class="space-y-3">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<h2 class="text-lg sm:text-xl font-black">תכנון מול ביצוע — 16 שבועות</h2>' +
+          '<div class="flex flex-wrap items-center gap-2 text-xs">' +
+            '<span class="ds-chip ds-chip-accent text-[11px]">שבוע נוכחי (' + curWi + ')</span>' +
+            '<span class="ds-chip ds-chip-success text-[11px]">✅ בוצע</span>' +
+            '<span class="ds-chip ds-chip-danger text-[11px]">❌ פוספס</span>' +
+            '<span class="ds-chip text-[11px]">⏳ עתידי</span>' +
+          '</div>' +
+        '</div>' +
+        '<p class="table-scroll-hint text-xs font-medium" style="color: var(--muted);">👈 גלול הצידה לצפייה בכל העמודות · לחיצה על שבוע או על ✅/❌ פותחת פירוט</p>' +
+        '<div class="ds-table-wrap"><table class="ds-table"><thead><tr>' +
+          '<th>שבוע</th><th>תאריכים</th><th>ק״מ מתוכנן</th>' +
+          '<th>ריצת איכות</th><th>ריצה קלה</th><th>ריצה ארוכה</th><th>ריצות בשבוע</th><th>ק״מ בפועל</th><th>CF</th>' +
+        '</tr></thead><tbody>' + tableRows + '</tbody></table></div>' +
+      '</section>';
+
     main.innerHTML =
       demoBanner +
 
@@ -3798,7 +3905,7 @@
           '</div>' +
           '<div class="mt-4 flex items-baseline gap-3">' +
             '<span class="font-mono-num text-7xl sm:text-8xl font-bold leading-none">' + s.score + '%</span>' +
-            '<span class="text-sm font-bold opacity-90">ליעד <span class="font-mono-num">' + targetTimeStr + '</span></span>' +
+            '<span class="text-sm font-bold opacity-90">ליעד <span class="font-mono-num">' + targetTimeStr + '</span> · קצב <span class="font-mono-num">' + targetPaceStr + '</span></span>' +
           '</div>' +
           weekBlock.strip +
         '</div>' +
@@ -3850,176 +3957,41 @@
           '</div>' +
       '</header>' +
 
-      /* INSIGHTS */
-      buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows)) +
+      kpis +
 
-      /* STATS */
-      '<section class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
-        '<div class="lg:col-span-12 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">' +
-          '<div class="ds-card ds-card-hover p-4 flex flex-col justify-between"' + actAttr('race') + '>' +
-            '<span class="text-xs font-bold" style="color: var(--muted);">יעד</span>' +
-            '<div class="mt-2 font-mono-num text-2xl sm:text-3xl font-bold">' + targetTimeStr + '</div>' +
-            '<span class="text-xs mt-1 truncate" style="color: var(--muted);">' + goal.raceName + ' (' + distDisplay + ' ק״מ)</span>' +
-          '</div>' +
-          '<div class="ds-card ds-card-hover p-4 flex flex-col justify-between">' +
-            '<span class="text-xs font-bold" style="color: var(--muted);">קצב נדרש</span>' +
-            '<div class="mt-2 font-mono-num text-2xl sm:text-3xl font-bold">' + targetPaceStr + '</div>' +
-            '<span class="text-xs mt-1" style="color: var(--muted);">דק׳ / ק״מ</span>' +
-          '</div>' +
-          '<div class="ds-card ds-card-hover p-4 flex flex-col justify-between"' + actAttr(qualityAct) + '>' +
-            '<span class="text-xs font-bold" style="color: var(--muted);">קצב ריצת איכות אחרונה</span>' +
-            '<div class="mt-2 font-mono-num text-2xl sm:text-3xl font-bold">' + curPaceStr + '</div>' +
-            '<span class="text-xs mt-1" style="color: var(--muted);">דק׳ / ק״מ</span>' +
-          '</div>' +
-          '<div class="ds-card ds-card-hover p-4 flex flex-col justify-between">' +
-            '<div class="flex items-center justify-between">' +
-              '<span class="text-xs font-bold" style="color: var(--muted);">תחזית נוכחית</span><span>📈</span>' +
-            '</div>' +
-            '<div class="mt-2 font-mono-num text-2xl sm:text-3xl font-bold" style="color: ' + forecastColor + ';">' + forecastText + '</div>' +
-            '<span class="text-xs mt-1" style="color: var(--muted);">לפי נפח, מגמה ו-VDot</span>' +
-          '</div>' +
-          '<div class="ds-card ds-card-hover p-4 flex flex-col justify-between"' + actAttr('week:' + curWi) + '>' +
-            '<div class="flex items-center justify-between">' +
-              '<span class="text-xs font-bold" style="color: var(--muted);">עמידה בנפח השבועי</span>' +
-              '<span class="font-mono-num text-sm font-bold">' + weekAdherence + '%</span>' +
-            '</div>' +
-            '<div class="ds-progress-track my-2.5"><div class="ds-progress-fill" style="width: ' + weekAdherence + '%; background: var(--success);"></div></div>' +
-            '<span class="text-xs" style="color: var(--muted);">' + curWeekKm.toFixed(1) + ' / ' + (curPlan ? curPlan.km : '?') + ' ק״מ</span>' +
-          '</div>' +
-          '<div class="ds-card ds-card-hover p-4 flex flex-col justify-between"' + actAttr('race') + '>' +
-            '<span class="text-xs font-bold" style="color: var(--muted);">נותרו עד המירוץ</span>' +
-            '<div class="mt-2 font-mono-num text-2xl sm:text-3xl font-bold" style="color: var(--accent);">' + Math.max(0, daysLeft) + '</div>' +
-            '<span class="text-xs mt-1" style="color: var(--muted);">ימים ל-' + raceDateIL + '</span>' +
-          '</div>' +
-        '</div>' +
-      '</section>' +
+      '<div class="flex flex-wrap gap-2 justify-end">' +
+        '<button type="button" id="acc-open-all" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs">פתח הכול</button>' +
+        '<button type="button" id="acc-close-all" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs">סגור הכול</button>' +
+      '</div>' +
 
-      /* METRICS */
-      '<section class="space-y-3">' +
-        '<h2 class="text-lg sm:text-xl font-black">מדדים נוכחיים</h2>' +
-        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">' +
-          metricCard('דופק מנוחה היום', (rhr != null ? rhr : '—'), 'פעימות / דקה', 'var(--success)', rowAct(rhrRow)) +
-          metricCard('ממוצע RHR (שבוע)', (rhrWeek != null ? rhrWeek : '—'), 'פעימות / דקה', 'var(--accent)', 'week:' + curWi) +
-          metricCard('VO2max', (vo2 != null ? vo2 : '—'), 'מ״ל / ק״ג / דקה', 'var(--warn)', rowAct(vo2Row)) +
-          metricCard('דופק ממוצע — פעילות אחרונה', (avgHR != null ? avgHR : '—'), 'פעימות / דקה', 'var(--danger)', rowAct(hrRow)) +
-        '</div>' +
-      '</section>' +
-
-      /* LAST ACTIVITY + NEXT WORKOUT */
-      '<section class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
-        '<div class="lg:col-span-5 ds-card p-5 flex flex-col justify-between space-y-5">' +
-          '<div class="space-y-4">' +
-            '<h2 class="text-lg sm:text-xl font-black">פעילות אחרונה ומצב השבוע</h2>' +
-            (lastRow ?
-              '<div class="ds-subbox p-4 space-y-2"' + actAttr(rowAct(lastRow)) + '>' +
-                '<div class="flex items-center justify-between gap-2">' +
-                  '<span class="text-base sm:text-lg font-extrabold">' + typeIcon(lastRow.type) + ' ' + typeLabel(lastRow.type) + '</span>' +
-                  '<span class="ds-chip font-mono-num text-xs link-date">' + shortDate(lastRow.ts) + '</span>' +
-                '</div>' +
-                '<div class="flex flex-wrap items-baseline gap-4 pt-1">' +
-                  (lastRow.distance_km ?
-                    '<div><span class="font-mono-num text-3xl font-bold" style="color: var(--accent);">' + lastRow.distance_km.toFixed(2) +
-                    '</span><span class="text-sm font-bold mr-1">ק״מ</span></div>' : '') +
-                  (lastRow.pace_avg ? '<div class="text-sm font-bold">קצב <span class="font-mono-num text-base">' + lastRow.pace_avg + '</span> / ק״מ</div>' : '') +
-                  (lastRow.avg_hr ? '<div class="text-sm font-bold">דופק <span class="font-mono-num text-base">' + lastRow.avg_hr + '</span></div>' : '') +
-                '</div>' +
-                '<p class="text-xs pt-1" style="color: var(--muted);">' + formatDate(lastRow.ts) + '</p>' +
-              '</div>'
-              : '<div class="ds-subbox p-4 text-sm" style="color: var(--muted);">אין עדיין פעילויות.</div>') +
-          '</div>' +
-          '<div class="space-y-2.5">' +
-            '<p class="text-xs font-bold uppercase" style="color: var(--muted);">מצב השבוע</p>' +
-            '<div class="flex flex-wrap gap-2">' + weekChips + '</div>' +
-          '</div>' +
-        '</div>' +
-        nextCard +
-      '</section>' +
-
-      /* QUALITY */
-      buildQualitySection() +
-
-      /* CHARTS */
-      '<section class="space-y-3">' +
-        '<h2 class="text-lg sm:text-xl font-black">מגמות וגרפים</h2>' +
-        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' +
-          '<div class="ds-card p-5 space-y-3">' +
-            '<div class="flex items-center justify-between gap-2">' +
-              '<h3 class="text-base sm:text-lg font-extrabold">דופק מנוחה — RHR</h3>' +
-              '<span class="ds-chip ds-chip-success text-xs">28 ימים אחרונים</span>' +
-            '</div><div id="chart-rhr" class="w-full"></div>' +
-            '<p class="text-xs font-medium" style="color: var(--muted);">● יומי · קו כחול: ממוצע 7 ימים · קו מקווקו: סף התראה ' + RHR_ALERT_AVG7 + ' · נקודה אדומה: 60 ומעלה. יש מדידה רק בימי אימון.</p>' +
-          '</div>' +
-          '<div class="ds-card p-5 space-y-3">' +
-            '<div class="flex items-center justify-between gap-2">' +
-              '<h3 class="text-base sm:text-lg font-extrabold">VO2max</h3>' +
-              '<span class="ds-chip ds-chip-warn text-xs">לפי שבוע</span>' +
-            '</div><div id="chart-vo2" class="w-full"></div>' +
-          '</div>' +
-          '<div class="ds-card p-5 space-y-3">' +
-            '<div class="flex items-center justify-between flex-wrap gap-2">' +
-              '<h3 class="text-base sm:text-lg font-extrabold">נפח שבועי מול תוכנית</h3>' +
-              '<div class="flex items-center gap-3 text-xs font-bold" style="color: var(--muted);">' +
-                '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--chart-3); border: 1px solid var(--border-color);"></span>מתוכנן</span>' +
-                '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--chart-1); border: 1px solid var(--border-color);"></span>בפועל</span>' +
-              '</div>' +
-            '</div><div id="chart-volume" class="w-full"></div>' +
-          '</div>' +
-          '<div class="ds-card p-5 space-y-3">' +
-            '<div class="flex items-center justify-between flex-wrap gap-2">' +
-              '<h3 class="text-base sm:text-lg font-extrabold">ריצות קלות — קצב באותו דופק (135–150)</h3>' +
-              '<span class="ds-chip text-xs">קו מגמה</span>' +
-            '</div><div id="chart-easy" class="w-full"></div>' +
-            '<p class="text-xs font-medium" style="color: var(--muted);">ריצות של 4 ק״מ ומעלה, 6 חודשים אחרונים, ציר לפי תאריך. נקודות דהויות: לפני התוכנית. קו המגמה מחושב מריצות התוכנית בלבד (מ-3 ריצות). הקו צפוי לרדת ככל שהסיבולת משתפרת.</p>' +
-          '</div>' +
-          '<div class="ds-card p-5 space-y-3">' +
-            '<div class="flex items-center justify-between flex-wrap gap-2">' +
-              '<h3 class="text-base sm:text-lg font-extrabold">ריצות ארוכות – מגמת קצב</h3>' +
-              '<span class="ds-chip text-xs">קו מגמה</span>' +
-            '</div><div id="chart-long" class="w-full"></div>' +
-            '<p class="text-xs font-medium" style="color: var(--muted);">ריצות של 4 ק״מ ומעלה, 3 חודשים אחרונים. המספר ליד נקודה: ק״מ. צבע לפי דופק: ירוק עד 143, כתום 144 עד 150, אדום מעל 150. נקודות דהויות: לפני התוכנית. קו המגמה מריצות התוכנית בלבד.</p>' +
-          '</div>' +
-          '<div class="ds-card p-5 space-y-3">' +
-            '<div class="flex items-center justify-between flex-wrap gap-2">' +
-              '<h3 class="text-base sm:text-lg font-extrabold">קדנס — צעדים לדקה</h3>' +
-              '<span class="ds-chip text-xs">קו מגמה</span>' +
-            '</div><div id="chart-cadence" class="w-full"></div>' +
-            '<div id="cadence-insights"></div>' +
-            '<div class="flex flex-wrap items-center gap-3 text-xs font-bold" style="color: var(--muted);">' +
-              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-1); border: 1px solid var(--border-color);"></span>קצב עד 6:10</span>' +
-              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-4); border: 1px solid var(--border-color);"></span>6:11 עד 6:40</span>' +
-              '<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background: var(--chart-2); border: 1px solid var(--border-color);"></span>איטי מ-6:40</span>' +
-            '</div>' +
-            '<p class="text-xs font-medium" style="color: var(--muted);">ריצות קלות וארוכות של 4 ק״מ ומעלה, קדנס ממוצע של השעון. הקדנס עולה עם הקצב, לכן משווים נקודות באותו צבע (קצב דומה). נקודות דהויות: לפני התוכנית, או ריצה איטית מאוד שכנראה כללה הליכה (לא נכללת בקו המגמה). קו המגמה מריצות התוכנית בלבד (מ-3 ריצות).</p>' +
-          '</div>' +
-        '</div>' +
-      '</section>' +
-
-      /* TABLE */
-      '<section class="space-y-3">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2">' +
-          '<h2 class="text-lg sm:text-xl font-black">תכנון מול ביצוע — 16 שבועות</h2>' +
-          '<div class="flex flex-wrap items-center gap-2 text-xs">' +
-            '<span class="ds-chip ds-chip-accent text-[11px]">שבוע נוכחי (' + curWi + ')</span>' +
-            '<span class="ds-chip ds-chip-success text-[11px]">✅ בוצע</span>' +
-            '<span class="ds-chip ds-chip-danger text-[11px]">❌ פוספס</span>' +
-            '<span class="ds-chip text-[11px]">⏳ עתידי</span>' +
-          '</div>' +
-        '</div>' +
-        '<p class="table-scroll-hint text-xs font-medium" style="color: var(--muted);">👈 גלול הצידה לצפייה בכל העמודות · לחיצה על שבוע או על ✅/❌ פותחת פירוט</p>' +
-        '<div class="ds-table-wrap"><table class="ds-table"><thead><tr>' +
-          '<th>שבוע</th><th>תאריכים</th><th>ק״מ מתוכנן</th>' +
-          '<th>ריצת איכות</th><th>ריצה קלה</th><th>ריצה ארוכה</th><th>ריצות בשבוע</th><th>ק״מ בפועל</th><th>CF</th>' +
-        '</tr></thead><tbody>' + tableRows + '</tbody></table></div>' +
-      '</section>';
+      sec('last', '🏃', 'הריצה האחרונה', lastLine, qMatch ? verdictLv(qMatch.verdict) : '', lastBody) +
+      sec('insights', '💡', 'תובנות והנחיות', next ? 'הבא: ' + next.type + ' · ' + next.desc : 'אין אימון ממתין השבוע', rhrLv, ins.left + nextCard) +
+      sec('plan', '🗓️', 'התוכנית הכללית', 'שבוע ' + curWi + ' מתוך 15 · ' + curWeekKm.toFixed(1) + ' מתוך ' + (curPlan ? curPlan.km : '?') + ' ק״מ', weekLv, planBody) +
+      sec('daily', '📋', 'הסיכום היומי', 'יום ' + HE_DAYS[todayStart().getDay()] + ' ' + fmtDM(todayStart()), rhrLv,
+        ins.today + chartCard('דופק מנוחה — RHR', '<span class="ds-chip text-xs">28 ימים אחרונים</span>', 'chart-rhr', '● יומי · קו כחול: ממוצע 7 ימים · קו מקווקו: סף התראה ' + RHR_ALERT_AVG7 + ' · נקודה אדומה: 60 ומעלה. יש מדידה רק בימי אימון.')) +
+      sec('types', '📊', 'ניתוח לפי סוג ריצה', 'איכות · קלות · ארוכות', '',
+        '<div class="flex flex-wrap gap-2" role="tablist">' +
+        [['quality', 'איכות'], ['easy', 'קלות'], ['long', 'ארוכות']].map(x => '<button type="button" role="tab" class="ds-chip ' + (TYPE_TAB === x[0] ? 'ds-chip-accent' : '') + '" data-tab="' + x[0] + '" aria-selected="' + (TYPE_TAB === x[0]) + '">' + x[1] + '</button>').join('') +
+      '</div>' +
+      '<div data-pane="quality"' + (TYPE_TAB === 'quality' ? '' : ' hidden') + '>' + buildQualitySection() + '</div>' +
+      '<div data-pane="easy"' + (TYPE_TAB === 'easy' ? '' : ' hidden') + '>' + chartCard('ריצות קלות — קצב באותו דופק (135–150)', '<span class="ds-chip text-xs">קו מגמה</span>', 'chart-easy', 'ריצות של 4 ק״מ ומעלה, 6 חודשים אחרונים, ציר לפי תאריך. נקודות דהויות: לפני התוכנית. קו המגמה מחושב מריצות התוכנית בלבד (מ-3 ריצות). הקו צפוי לרדת ככל שהסיבולת משתפרת.') + '</div>' +
+      '<div data-pane="long"' + (TYPE_TAB === 'long' ? '' : ' hidden') + '>' + chartCard('ריצות ארוכות – מגמת קצב', '<span class="ds-chip text-xs">קו מגמה</span>', 'chart-long', 'ריצות של 4 ק״מ ומעלה, 3 חודשים אחרונים. המספר ליד נקודה: ק״מ. צבע לפי דופק: ירוק עד 143, כתום 144 עד 150, אדום מעל 150. נקודות דהויות: לפני התוכנית. קו המגמה מריצות התוכנית בלבד.') + '</div>');
 
     // ── wire up dynamic controls
-    const insBtn = document.getElementById('insights-toggle');
-    if (insBtn) insBtn.addEventListener('click', () => {
-      INSIGHTS_OPEN = !INSIGHTS_OPEN;
-      document.getElementById('insights-body').style.display = INSIGHTS_OPEN ? '' : 'none';
-      document.getElementById('insights-chevron').style.transform = 'rotate(' + (INSIGHTS_OPEN ? 180 : 0) + 'deg)';
-      insBtn.setAttribute('aria-expanded', INSIGHTS_OPEN);
-    });
+    const secs = Array.from(main.querySelectorAll('details[data-sec]'));
+    secs.forEach(d => d.addEventListener('toggle', () => {
+      if (d.open) OPEN_SECS.add(d.dataset.sec); else OPEN_SECS.delete(d.dataset.sec);
+      if (d.open) requestAnimationFrame(() => redrawCharts());   // גרפים מצוירים לפי רוחב גלוי
+    }));
+    document.getElementById('acc-open-all').addEventListener('click', () => secs.forEach(d => { d.open = true; }));
+    document.getElementById('acc-close-all').addEventListener('click', () => secs.forEach(d => { d.open = false; }));
+    const tabs = Array.from(main.querySelectorAll('[data-tab]'));
+    tabs.forEach(b => b.addEventListener('click', () => {
+      TYPE_TAB = b.dataset.tab;
+      tabs.forEach(x => { x.classList.toggle('ds-chip-accent', x === b); x.setAttribute('aria-selected', x === b); });
+      main.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== TYPE_TAB; });
+      redrawCharts();
+    }));
     const gOpen = document.getElementById('garmin-open-btn');
     if (gOpen) {
       const box = document.getElementById('garmin-preview'), msg = document.getElementById('garmin-msg');
