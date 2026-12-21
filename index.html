@@ -4052,6 +4052,7 @@
           msg.innerHTML = '<div class="ds-subbox p-3 space-y-1.5" style="color: var(--ink);">' +
             '<p class="font-bold">✅ ' + (out.created ? 'האימון נוצר בגרמין' : 'האימון כבר היה בגרמין בשם הזה') +
               (out.scheduled ? ' ושובץ ל-' : ', ומשובץ ל-') + fmtDM(d) + todayTag(isTodayDay(d)) + '.</p>' +
+            '<p>שם האימון בשעון: <b>' + ltr((out.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')) + '</b></p>' +
             '<p>כך הוא נשמר בגרמין:</p><ul class="space-y-0.5">' + (out.steps || []).map(gStepHtml).join('') + '</ul>' +
             (out.others && out.others.length ? '<p>⚠️ באותו יום משובץ גם: ' + out.others.map(o => ltr(o)).join(', ') + '. לא מחקתי כלום.</p>' : '') +
             (out.token_saved === false ? '<p>⚠️ החיבור לגרמין התחדש ולא נשמר. כדאי לבדוק שהסוכן היומי עובד.</p>' : '') +
