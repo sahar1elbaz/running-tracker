@@ -3681,7 +3681,10 @@
             '<button type="button" id="garmin-open-btn" class="ds-btn px-3 py-1.5 text-xs" aria-expanded="false" aria-controls="garmin-preview">⌚ שלח לשעון</button>' +
             '<div id="garmin-preview" class="ds-subbox p-3 space-y-2 text-xs sm:text-sm" style="display:none;">' +
               '<p class="font-bold">כך האימון ייבנה בגרמין:</p>' +
-              '<p>שם: ' + ltr(GW.name) + '</p>' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<label for="garmin-name">שם בשעון:</label>' +
+                '<input id="garmin-name" type="text" class="ds-input px-2 py-1 text-xs" style="direction:ltr; width:14rem; max-width:100%;" maxlength="40" value="' + GW.name.replace(/"/g, '&quot;') + '">' +
+              '</div>' +
               '<ul class="space-y-0.5">' + GW.steps.map(gStepHtml).join('') + '</ul>' +
               '<div class="flex flex-wrap items-center gap-2 pt-1">' +
                 '<label for="garmin-date">תאריך:</label>' +
@@ -4027,6 +4030,8 @@
       send.addEventListener('click', async () => {
         if (!canUseGarmin() || !GARMIN_PENDING) return;
         const date = document.getElementById('garmin-date').value;
+        const name = (document.getElementById('garmin-name').value || '').trim();
+        if (name.length < 2 || name.length > 40) { msg.textContent = 'השם צריך להיות בין 2 ל-40 תווים.'; return; }
         if (!date) { msg.textContent = 'בחר תאריך.'; return; }
         send.disabled = true; gOpen.disabled = true; msg.textContent = 'שולח לגרמין…';
         try {
@@ -4035,7 +4040,7 @@
           if (!tok) { msg.textContent = 'צריך להתחבר מחדש לאתר.'; return; }
           const res = await fetch('/api/garmin', { method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-            body: JSON.stringify({ action: 'create', name: GARMIN_PENDING.name, date: date, steps: GARMIN_PENDING.steps }) });
+            body: JSON.stringify({ action: 'create', name: name, date: date, steps: GARMIN_PENDING.steps }) });
           let out = {};
           try { out = await res.json(); } catch (e) {}
           if (!out.ok) {
