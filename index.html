@@ -2664,8 +2664,8 @@
     };
   }
 
-  function renderVolumeBarChart(data) {
-    const container = document.getElementById('chart-volume');
+  function renderVolumeBarChart(data, id) {
+    const container = document.getElementById(id || 'chart-volume');
     if (!container) return;
     if (!data.length) { emptyChart(container, 'אין נתונים להצגה'); return; }
 
@@ -3540,6 +3540,218 @@
       '<div><button type="button" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs" data-act="week:' + raceWi + '">לשבוע המירוץ (' + raceWi + ')</button></div>');
   }
 
+  /* ========================================================================
+     פירוט לאריחי המדדים העליונים (חלון קופץ, הכול בצד הלקוח)
+     ======================================================================== */
+  let KPI_CTX = null;
+  const LV_NAME = { g: 'ירוקה', o: 'כתומה', r: 'אדומה' };
+
+  function kpiWhy(lv, text) {
+    return '<div class="ds-subbox p-3 text-sm">' +
+      (lv ? '<p class="font-bold"><i class="dot dot-' + lv + '" aria-hidden="true"></i>הנקודה ' + LV_NAME[lv] + '</p>' : '') +
+      '<p class="mt-1" style="color: var(--muted);">' + text + '</p></div>';
+  }
+  function kpiRanges(kind, options, sel) {
+    return '<div class="flex flex-wrap gap-2">' + options.map(o =>
+      '<button type="button" class="ds-chip text-xs ' + (o[0] === sel ? 'ds-chip-accent' : '') + '" data-act="kpi:' + kind + ':' + o[0] +
+      '" aria-pressed="' + (o[0] === sel) + '">' + o[1] + '</button>').join('') + '</div>';
+  }
+  function kpiChartBox(id, title, note) {
+    return '<div class="ds-subbox p-3 space-y-2"><h3 class="text-sm font-extrabold">' + title + '</h3>' +
+      '<div id="' + id + '" class="w-full"></div>' +
+      (note ? '<p class="text-xs" style="color: var(--muted);">' + note + '</p>' : '') + '</div>';
+  }
+  function kpiList(items) {
+    return items.map(x => '<button type="button" class="ds-subbox detail-row-btn"' + (x.act ? ' data-act="' + x.act + '"' : '') + '>' +
+      '<span class="text-sm font-bold">' + x.label + '</span><span class="font-mono-num text-sm font-bold">' + x.value + '</span></button>').join('');
+  }
+  function lastDays(date, days) { return dayDiff(todayStart(), date) < days; }
+
+  // ערך אחד ליום (האחרון באותו יום), ישן → חדש
+  function dailyValues(rows, field) {
+    const byDay = {};
+    rows.filter(r => r[field]).sort((a, b) => new Date(a.ts) - new Date(b.ts)).forEach(r => {
+      const d = dayStart(r.ts);
+      byDay[d.getTime()] = { date: d, val: +r[field], act: 'row:' + rows.indexOf(r) };
+    });
+    return Object.keys(byDay).map(Number).sort((a, b) => a - b).map(k => byDay[k]);
+  }
+
+  // גרף קו עם ציר לפי תאריך אמיתי. ref = קו ייחוס אופקי
+  function renderTimeChart(containerId, pts, opt) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    if (!pts.length) { emptyChart(container, 'אין נתונים בתקופה הזו'); return; }
+    const p = getChartPalette();
+    const D = chartDims(container), W = D.W, H = D.H;
+    const pad = { top: 16, right: 18, bottom: 32, left: 42 };
+    const plotW = W - pad.left - pad.right, plotH = H - pad.top - pad.bottom;
+    const vals = pts.map(q => q.val).concat(opt.ref != null ? [opt.ref] : []);
+    let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
+    const m = Math.max((hi - lo) * 0.2, opt.minPad || 1);
+    lo -= m; hi += m;
+    if (!opt.decimals) { lo = Math.floor(lo); hi = lo + 3 * Math.ceil((hi - lo) / 3); }   // שנתות במספרים שלמים
+    const t0 = pts[0].date.getTime(), t1 = pts[pts.length - 1].date.getTime(), xInset = 14;
+    const getX = d => t1 > t0 ? pad.left + xInset + (d.getTime() - t0) / (t1 - t0) * (plotW - xInset * 2) : pad.left + plotW / 2;
+    const getY = v => pad.top + plotH - (v - lo) / (hi - lo) * plotH;
+    const fmt = v => v.toFixed(opt.decimals || 0);
+    let out = '';
+    for (let i = 0; i <= 3; i++) {
+      const v = lo + (hi - lo) / 3 * i, y = getY(v);
+      out += '<line x1="' + pad.left + '" y1="' + y + '" x2="' + (W - pad.right) + '" y2="' + y + '" stroke="' + p.grid + '" stroke-width="1" stroke-dasharray="4 4" />' +
+        '<text x="' + (pad.left - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="' + p.muted + '" font-family="Space Mono" font-size="10.5">' + fmt(v) + '</text>';
+    }
+    if (opt.ref != null) out += '<line x1="' + pad.left + '" y1="' + getY(opt.ref) + '" x2="' + (W - pad.right) + '" y2="' + getY(opt.ref) +
+      '" stroke="' + p.c4 + '" stroke-width="1.6" stroke-dasharray="6 4" />';
+    const ticks = t1 > t0 ? [0, 0.5, 1] : [0];
+    ticks.forEach(f => {
+      const d = new Date(t0 + (t1 - t0) * f);
+      const lab = (t1 - t0) > 200 * DAY_MS ? (d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2) : fmtDM(d);
+      out += '<text x="' + getX(d) + '" y="' + (H - 8) + '" text-anchor="middle" fill="' + p.muted + '" font-family="Space Mono" font-size="10">' + lab + '</text>';
+    });
+    out += '<path d="' + pts.map((q, i) => (i ? 'L ' : 'M ') + getX(q.date) + ' ' + getY(q.val)).join(' ') + '" fill="none" stroke="' + p.c1 +
+      '" stroke-width="' + p.strokeW + '" stroke-linejoin="round" stroke-linecap="round" />';
+    const dense = pts.length > 40;
+    out += pts.map(q => {
+      const tip = fmtDM(q.date) + '.' + q.date.getFullYear() + ': ' + (q.tip != null ? q.tip : q.val);
+      return '<circle class="svg-hit" cx="' + getX(q.date) + '" cy="' + getY(q.val) + '" r="' + (dense ? 7 : 15) + '" data-tip="' + tip + '"' +
+        (q.act ? ' data-act="' + q.act + '" tabindex="0" role="button"' : '') + ' />' +
+        '<circle class="svg-point" cx="' + getX(q.date) + '" cy="' + getY(q.val) + '" r="' + (dense ? 2.4 : 4.5) + '" fill="' + p.c1 + '" />';
+    }).join('');
+    container.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="w-full h-auto overflow-visible" dir="ltr">' + out +
+      '<line x1="' + pad.left + '" y1="' + (pad.top + plotH) + '" x2="' + (W - pad.right) + '" y2="' + (pad.top + plotH) + '" stroke="' + p.axis + '" stroke-width="1.5" /></svg>';
+  }
+
+  // זמן (בשניות) למרחק נתון שמתאים ל-VDot מבוקש
+  function timeForVdot(distM, vdot) {
+    let lo = distM * 0.12, hi = distM * 0.6;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (danielsVdot(distM, mid) > vdot) lo = mid; else hi = mid;
+    }
+    return Math.round((lo + hi) / 2);
+  }
+
+  function showKpiDetail(kind, arg) {
+    const c = KPI_CTX;
+    if (!c) return;
+    const rows = c.rows;
+    let title = '', body = '', draw = null;
+    const rowLabel = x => fmtDM(x.date) + todayTag(isTodayDay(x.date));
+
+    if (kind === 'rhr') {
+      const all = dailyValues(rows, 'rhr');
+      if (!all.length) { title = 'דופק מנוחה'; body = '<p class="text-sm">אין עדיין מדידות.</p>'; }
+      else {
+        const last = all[all.length - 1], prev = all.slice(-8, -1);
+        const base = prev.length ? +(prev.reduce((a, x) => a + x.val, 0) / prev.length).toFixed(1) : null;
+        const diff = base != null ? +(last.val - base).toFixed(1) : null;
+        const lv = last.val >= 61 ? 'r' : last.val >= 56 ? 'o' : 'g';
+        title = 'דופק מנוחה אחרון';
+        body = tilesGrid([statTile('אחרון', last.val, rowLabel(last)), statTile('ממוצע 7 מדידות קודמות', base != null ? base : '—', ''),
+            statTile('שינוי', diff != null ? ltr((diff > 0 ? '+' : '') + diff) : '—', 'פעימות')]) +
+          kpiWhy(lv, 'ירוק עד 55, כתום 56 עד 60, אדום מ-61 ומעלה.') +
+          kpiChartBox('kpi-chart', '14 המדידות האחרונות', 'נגיעה בנקודה מציגה תאריך וערך. יש מדידה רק בימי אימון.') +
+          '<p class="text-xs font-bold pt-1" style="color: var(--muted);">מדידות אחרונות (לחיצה לפעילות של אותו יום)</p>' +
+          kpiList(all.slice(-5).reverse().map(x => ({ label: rowLabel(x), value: x.val, act: x.act })));
+        draw = () => renderTimeChart('kpi-chart', all.slice(-14), {});
+      }
+    } else if (kind === 'avg') {
+      const days = +arg || 7;
+      const all = dailyValues(rows, 'rhr');
+      const win = all.filter(x => lastDays(x.date, days));
+      const avg = win.length ? +(win.reduce((a, x) => a + x.val, 0) / win.length).toFixed(1) : null;
+      const st = c.rhrSt;
+      let why = 'אין מספיק מדידות.';
+      if (st) why = 'הנקודה נקבעת לפי ממוצע 7 הימים (' + st.avg7 + ') והמדידות האחרונות: אדום אם הממוצע ' + RHR_ALERT_AVG7 +
+        ' ומעלה, או המדידה האחרונה 61 ומעלה, או שלוש מדידות ברצף מ-58. כתום מממוצע 55.5. אחרת ירוק.' +
+        (st.stale ? ' שים לב: המדידה האחרונה ישנה מ-3 ימים.' : '');
+      title = 'ממוצע דופק מנוחה';
+      body = kpiRanges('avg', [[7, '7 ימים'], [30, '30 ימים'], [90, '90 ימים']], days) +
+        tilesGrid([statTile('ממוצע', avg != null ? avg : '—', days + ' ימים'), statTile('נמוך', win.length ? Math.min.apply(null, win.map(x => x.val)) : '—', ''),
+          statTile('גבוה', win.length ? Math.max.apply(null, win.map(x => x.val)) : '—', ''), statTile('מדידות', win.length, '')]) +
+        kpiWhy(c.rhrLv, why) +
+        kpiChartBox('kpi-chart', 'דופק מנוחה — ' + days + ' הימים האחרונים', 'קו מקווקו: סף התראה ' + RHR_ALERT_AVG7 + '. יש מדידה רק בימי אימון.') +
+        (days === 7 && win.length ? kpiList(win.slice().reverse().map(x => ({ label: rowLabel(x), value: x.val, act: x.act }))) : '');
+      draw = () => renderTimeChart('kpi-chart', win, { ref: RHR_ALERT_AVG7 });
+    } else if (kind === 'vo2') {
+      const months = +arg || 6;
+      const all = dailyValues(rows, 'vo2max');
+      const win = all.filter(x => lastDays(x.date, Math.round(months * 30.5)));
+      const first = win[0], last = all[all.length - 1];
+      const diff = first && last ? +(last.val - first.val).toFixed(1) : null;
+      title = 'VO2max';
+      body = kpiRanges('vo2', [[3, '3 חודשים'], [6, '6 חודשים'], [12, 'שנה']], months) +
+        tilesGrid([statTile('היום', last ? last.val : '—', last ? 'נמדד ' + rowLabel(last) : ''),
+          statTile('בתחילת התקופה', first ? first.val : '—', first ? fmtDM(first.date) : ''),
+          statTile('שינוי', diff != null ? ltr((diff > 0 ? '+' : '') + diff) : '—', '')]) +
+        kpiChartBox('kpi-chart', 'מגמת VO2max', 'זו ההערכה של שעון גרמין. לאריח הזה אין נקודת צבע.');
+      draw = () => renderTimeChart('kpi-chart', win, { decimals: 1 });
+    } else if (kind === 'week') {
+      const pl = PLAN[c.curWi], km = c.curWeekKm;
+      title = 'ק״מ השבוע — שבוע ' + c.curWi;
+      const ratio = c.dueKm >= 0.5 ? Math.round(km / c.dueKm * 100) : null;
+      body = tilesGrid([statTile('רצת', km.toFixed(1), 'ק״מ'), statTile('בתוכנית השבוע', pl.km, 'ק״מ'),
+          statTile('נשאר', Math.max(0, pl.km - km).toFixed(1), 'ק״מ'), statTile('היה אמור עד היום', c.dueKm.toFixed(1), 'ק״מ')]) +
+        kpiWhy(c.weekLv, (ratio != null ? 'עשית ' + ratio + '% ממה שתוכנן עד היום. ' : 'עד היום עוד לא תוכננה ריצה. ') +
+          'ירוק מ-85%, כתום מ-60%, אדום מתחת לזה.') +
+        kpiChartBox('kpi-chart', 'מתוכנן מול בפועל — השבועות האחרונים', 'לחיצה על עמודה פותחת את השבוע.') +
+        '<div><button type="button" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs" data-act="week:' + c.curWi + '">לפירוט השבוע המלא</button></div>';
+      draw = () => renderVolumeBarChart(CHART_DATA.volume.filter(x => x.week <= c.curWi).slice(-6), 'kpi-chart');
+    } else if (kind === 'test') {
+      const tests = TESTS.slice().sort((a, b) => String(a.test_date).localeCompare(String(b.test_date)));
+      const five = tests.filter(t => +t.distance_km === 5);
+      const goal = getActiveGoal(), s = c.s;
+      title = 'מבחן 5 ק״מ';
+      const day = t => new Date(t.test_date + 'T00:00:00');
+      let why, goalTiles = '', t100 = null;
+      if (s.testSource === 'test' && goal) {
+        const base = danielsVdot(TEST_BASE_DIST_M, TEST_BASE_TIME_SEC), target = danielsVdot(goal.distanceKm * 1000, goal.targetTimeSec);
+        const at = share => timeForVdot(5000, base + (target - base) * share);
+        t100 = at(1);
+        goalTiles = tilesGrid([statTile('האחרון', five.length ? fmtTestTime(five[five.length - 1].time_sec) : '—', five.length ? fmtDM(day(five[five.length - 1])) : ''),
+          statTile('שקול לזמן היעד', fmtTestTime(t100), '5 ק״מ'), statTile('ציון המבחן', s.testScore + '%', '')]);
+        why = 'הצבע לפי ציון המבחן האחרון (' + s.lastTest.distance_km + ' ק״מ): 0% הוא 23:40 מספטמבר, 100% הוא קצב היעד. ' +
+          'ירוק מ-70% (5 ק״מ ב-' + fmtTestTime(at(0.7)) + ' בערך), כתום מ-40% (' + fmtTestTime(at(0.4)) + '), אדום מתחת לזה.';
+      } else why = 'עדיין לא הוזנה תוצאת מבחן. מזינים ב„פירוט הנוסחה” בראש הדף.';
+      body = goalTiles + kpiWhy(c.testLv, why) +
+        (five.length > 1 ? kpiChartBox('kpi-chart', 'תוצאות 5 ק״מ (בדקות)', 'נמוך יותר = מהר יותר.' + (t100 ? ' קו מקווקו: הזמן ששקול ליעד.' : '')) : '') +
+        (tests.length ? '<p class="text-xs font-bold pt-1" style="color: var(--muted);">כל המבחנים שהוזנו</p>' +
+          kpiList(tests.slice().reverse().map(t => ({ label: t.distance_km + ' ק״מ · ' + fmtDM(day(t)), value: fmtTestTime(t.time_sec) }))) : '');
+      if (five.length > 1) draw = () => renderTimeChart('kpi-chart', five.map(t => ({ date: day(t), val: t.time_sec / 60, tip: fmtTestTime(t.time_sec) })),
+        { decimals: 1, minPad: 0.3, ref: t100 ? t100 / 60 : null });
+    } else if (kind === 'q') {
+      const q = c.qLast;
+      if (!q) { if (c.qualityAct) handleAct(c.qualityAct); return; }
+      title = 'קצב איכות אחרון — ' + fmtDM(q.date) + todayTag(isTodayDay(q.date));
+      const withT = QRUNS.filter(r => r.avgDev != null);
+      body = tilesGrid([statTile('ממוצע במרווחים', q.avgPace != null ? formatPace(q.avgPace) : '—', 'דק׳ / ק״מ'),
+          statTile('יעד', q.target != null ? formatPace(q.target) : '—', ''), statTile('מול היעד', q.avgDev != null ? qDevText(q.avgDev) : '—', '')]) +
+        kpiWhy(c.qLv, q.verdict.label + '. ירוק: כל המרווחים עד 10 שנ׳ מהיעד, בלי האטה בסוף ובלי עלייה חדה בדופק. כתום: לפחות 60% מהמרווחים בטווח. אדום: פחות מזה.') +
+        '<div class="ds-table-wrap"><table class="ds-table" style="min-width:0"><thead><tr><th>מרווח</th><th>קצב</th><th>מול היעד (שנ׳)</th><th>דופק</th></tr></thead><tbody>' +
+          q.sets.map(x => '<tr><td class="font-mono-num">' + x.n + '</td><td class="font-mono-num font-bold">' + formatPace(x.pace) + '</td>' +
+            '<td>' + (x.dev != null ? qNum(ltr((x.dev > 0 ? '+' : '') + Math.round(x.dev))) + ' ' + qStatusChip(x.status) : '—') + '</td>' +
+            '<td class="font-mono-num">' + (x.hrAvg != null ? Math.round(x.hrAvg) : '—') + '</td></tr>').join('') +
+        '</tbody></table></div>' +
+        (withT.length > 1 ? kpiChartBox('kpi-chart', 'מגמה: הפרש מהיעד בכל ריצת איכות (שנ׳)', 'הקו המקווקו הוא היעד. מעליו איטי יותר, מתחתיו מהר יותר.') : '') +
+        '<div><button type="button" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs" data-act="kpi:full">לניתוח המלא</button></div>';
+      if (withT.length > 1) draw = () => renderTimeChart('kpi-chart', withT.map(r => ({ date: r.date, val: r.avgDev, tip: qDevText(r.avgDev) })), { ref: 0 });
+    } else if (kind === 'full') {
+      closeDetail();
+      const tab = document.querySelector('[data-tab="quality"]'), box = document.getElementById('sec-types');
+      if (box) { box.open = true; if (tab) tab.click(); box.scrollIntoView({ behavior: 'smooth' }); }
+      return;
+    } else return;
+
+    openDetail(title, body);
+    if (draw) draw();
+    document.querySelectorAll('#detail-body [data-tip]').forEach(el => {
+      el.addEventListener('mouseenter', e => showTooltip(e, el.getAttribute('data-tip')));
+      el.addEventListener('mousemove', moveTooltip);
+      el.addEventListener('mouseleave', hideTooltip);
+    });
+  }
+
   function handleAct(act) {
     const p = String(act).split(':');
     if (p[0] === 'row') showRowDetail(+p[1]);
@@ -3547,6 +3759,7 @@
     else if (p[0] === 'kind') showKindDetail(+p[1], p[2]);
     else if (p[0] === 'race') showRaceDetail();
     else if (p[0] === 'qrun') selectQualityRun(+p[1]);
+    else if (p[0] === 'kpi') showKpiDetail(p[1], p[2]);
   }
   document.addEventListener('click', e => {
     const el = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -3799,6 +4012,8 @@
     const test5 = TESTS.filter(t => +t.distance_km === 5).sort((a, b) => String(b.test_date).localeCompare(String(a.test_date)))[0];
     const dueKm = curPlan ? plannedDueKm(curPlan, curRows) : 0;
     const weekLv = dueKm < 0.5 || curWeekKm / dueKm >= 0.85 ? 'g' : curWeekKm / dueKm >= 0.6 ? 'o' : 'r';
+    KPI_CTX = { rows, s, curWi, curWeekKm, dueKm, weekLv, rhrSt, rhrLv, qLast, qualityAct,
+      qLv: qLast ? verdictLv(qLast.verdict) : '', testLv: !test5 ? '' : s.testScore >= 70 ? 'g' : s.testScore >= 40 ? 'o' : 'r' };
     const kpi = (label, value, lv, act) =>
       '<div class="ds-card ds-card-hover p-4"' + actAttr(act) + '>' +
         '<span class="text-xs font-bold" style="color: var(--muted);">' + dot(lv) + label + '</span>' +
@@ -3806,12 +4021,12 @@
       '</div>';
     const kpis =
       '<section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4" aria-label="מדדים חשובים">' +
-        kpi('דופק מנוחה אחרון', rhr != null ? rhr : '—', rhr == null ? '' : rhr >= 61 ? 'r' : rhr >= 56 ? 'o' : 'g', rowAct(rhrRow)) +
-        kpi('ממוצע דופק 7 ימים', rhrSt ? rhrSt.avg7 : '—', rhrLv, 'week:' + curWi) +
-        kpi('VO2max', vo2 != null ? vo2 : '—', '', rowAct(vo2Row)) +
-        kpi('ק״מ השבוע', ltr(curWeekKm.toFixed(1) + ' / ' + (curPlan ? curPlan.km : '?')), weekLv, 'week:' + curWi) +
-        kpi('מבחן 5 ק״מ', test5 ? fmtTestTime(test5.time_sec) : '—', !test5 ? '' : s.testScore >= 70 ? 'g' : s.testScore >= 40 ? 'o' : 'r', null) +
-        kpi('קצב איכות אחרון', qLast && qLast.avgPace != null ? formatPace(qLast.avgPace) : curPaceStr, qLast ? verdictLv(qLast.verdict) : '', qualityAct) +
+        kpi('דופק מנוחה אחרון', rhr != null ? rhr : '—', rhr == null ? '' : rhr >= 61 ? 'r' : rhr >= 56 ? 'o' : 'g', 'kpi:rhr') +
+        kpi('ממוצע דופק 7 ימים', rhrSt ? rhrSt.avg7 : '—', rhrLv, 'kpi:avg') +
+        kpi('VO2max', vo2 != null ? vo2 : '—', '', 'kpi:vo2') +
+        kpi('ק״מ השבוע', ltr(curWeekKm.toFixed(1) + ' / ' + (curPlan ? curPlan.km : '?')), weekLv, 'kpi:week') +
+        kpi('מבחן 5 ק״מ', test5 ? fmtTestTime(test5.time_sec) : '—', !test5 ? '' : s.testScore >= 70 ? 'g' : s.testScore >= 40 ? 'o' : 'r', 'kpi:test') +
+        kpi('קצב איכות אחרון', qLast && qLast.avgPace != null ? formatPace(qLast.avgPace) : curPaceStr, qLast ? verdictLv(qLast.verdict) : '', 'kpi:q') +
       '</section>';
 
     // ── הריצה האחרונה
