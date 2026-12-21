@@ -2132,8 +2132,10 @@
     const plan = PLAN[currentWeekIdx];
     if (!plan) return null;
     if (!completions.quality && plan.qual) return { kind:'quality', type:'ריצת איכות', desc: plan.qual, week: currentWeekIdx };
+    // לפי סדר הימים: קלה (רביעי) ואז ארוכה (שישי). משישי והלאה ארוכה שעוד לא בוצעה קודמת לקלה שהוחמצה.
+    const longDue = !completions.long && todayStart().getDay() >= 5;
+    if (!completions.easy && !longDue) return { kind:'easy', type:'ריצה קלה', desc: plan.easy, week: currentWeekIdx };
     if (!completions.long) return { kind:'long', type:'ריצה ארוכה', desc: plan.long, week: currentWeekIdx };
-    if (!completions.easy) return { kind:'easy', type:'ריצה קלה', desc: plan.easy, week: currentWeekIdx };
     const nextPlan = PLAN[currentWeekIdx + 1];
     if (nextPlan) return { kind: nextPlan.qual ? 'quality' : 'easy', type:'ריצת איכות', desc: nextPlan.qual || nextPlan.easy, week: currentWeekIdx + 1 };
     return null;
