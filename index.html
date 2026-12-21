@@ -2129,9 +2129,108 @@
   }
 
   /* חיבור לגרמין מהאתר: רק לבעל החיבור, לא לצופה ולא במצב הדגמה (גם השרת וגם Supabase בודקים את זה) */
+  let GARMIN_PENDING = null;
   const GARMIN_OWNER_UID = '22017c97-0335-4363-baaa-e5602cf48418';
   function canUseGarmin() {
     return !IS_VIEWER && !IS_DEMO && !!(SESSION && SESSION.user && SESSION.user.id === GARMIN_OWNER_UID);
+  }
+
+  /* ── בניית אימון לשעון מהתוכנית (claude/half-marathon-plan.md, ברירות מחדל לפי claude/garmin-workout-builder.md)
+     ריצת איכות: אורך כל חזרה וההתאוששות לא נמצאים ב-PLAN, ולכן הם כאן. קצב: 3 שנ׳ איטי יותר עד 2 שנ׳ מהיר יותר מהיעד. */
+  const GARMIN_Q = {
+    1: { reps: 6, pace: '4:20', rep: { c: 'time', v: 60 }, rec: { c: 'time', v: 120 } },
+    2: { rep: { c: 'time', v: 480 }, rec: { c: 'time', v: 120 } },
+    3: { rep: { c: 'distance', v: 800 }, rec: { c: 'distance', v: 400 } },
+    5: { rep: { c: 'time', v: 900 }, rec: { c: 'time', v: 180 } },
+    6: { rep: { c: 'distance', v: 1000 }, rec: { c: 'time', v: 120 } },
+    7: { rep: { c: 'distance', v: 2000 }, rec: { c: 'time', v: 120 } },
+    8: { rep: { c: 'time', v: 1200 }, rec: null },
+    9: { rep: { c: 'distance', v: 2000 }, rec: { c: 'time', v: 120 } },
+    10: { rep: { c: 'distance', v: 1000 }, rec: { c: 'time', v: 90 } },
+    11: { rep: { c: 'distance', v: 3000 }, rec: { c: 'time', v: 120 } },
+    12: { rep: { c: 'distance', v: 1000 }, rec: { c: 'time', v: 120 } },
+    13: { rep: { c: 'distance', v: 5000 }, rec: { c: 'time', v: 180 } },
+    14: { rep: { c: 'distance', v: 2000 }, rec: { c: 'time', v: 120 } },
+    15: { reps: 3, pace: '4:47', rep: { c: 'distance', v: 1000 }, rec: { c: 'time', v: 120 }, warm: 600, cool: 300 }
+  };
+  const G_EASY_HR = { hr: [100, 145] };
+  function gPace(p) {
+    const s = paceToSeconds(p), f = x => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+    return { pace: [f(s + 3), f(s - 2)] };
+  }
+  function gStep(t, c, v, tg) { return { t: t, c: c, v: v, tg: tg || null }; }
+  function gAmt(c, v) { return c === 'time' ? (v % 60 ? v + 'sec' : v / 60 + 'min') : (v >= 1000 ? v / 1000 + 'km' : v + 'm'); }
+  function gTest(km) {
+    return [gStep('warmup', 'time', 900), { repeat: 3, steps: [gStep('interval', 'time', 20), gStep('recovery', 'time', 40)] },
+            gStep('interval', 'distance', km * 1000), gStep('cooldown', 'time', 600)];
+  }
+  function garminWorkoutFor(next) {
+    const pl = next && PLAN[next.week];
+    if (!pl) return null;
+    const W = 'W' + pl.week + ' ';
+    if (next.kind === 'quality') {
+      if (pl.qd && pl.qd.test) return { name: W + 'Test 5km', steps: gTest(5) };
+      const q = GARMIN_Q[pl.week];
+      if (!q) return null;
+      const reps = q.reps || (pl.qd && pl.qd.reps), pace = q.pace || (pl.qd && pl.qd.pace);
+      if (!reps || !pace) return null;
+      const main = gStep('interval', q.rep.c, q.rep.v, gPace(pace));
+      const steps = [gStep('warmup', 'time', q.warm || 900)];
+      if (reps > 1) steps.push({ repeat: reps, steps: q.rec ? [main, gStep('recovery', q.rec.c, q.rec.v)] : [main] });
+      else steps.push(main);
+      // ההתאוששות רצה גם אחרי החזרה האחרונה, ולכן השחרור מתקצר באורכה (מינימום 5 דק׳)
+      const recSec = reps > 1 && q.rec && q.rec.c === 'time' ? q.rec.v : 0;
+      steps.push(gStep('cooldown', 'time', q.cool || Math.max(300, 600 - recSec)));
+      return { name: W + 'Quality ' + (reps > 1 ? reps + 'x' : '') + gAmt(q.rep.c, q.rep.v), steps: steps };
+    }
+    if (next.kind === 'easy') {
+      const m = /(\d+)\s*דק/.exec(pl.easy || ''), st = /(\d+)\s*סטריידים/.exec(pl.easy || '');
+      if (!m) return null;
+      const steps = [gStep('interval', 'time', +m[1] * 60, G_EASY_HR)];
+      if (st) steps.push({ repeat: +st[1], steps: [gStep('interval', 'time', 20), gStep('recovery', 'time', 40)] });
+      return { name: W + 'Easy ' + m[1] + 'min' + (st ? ' +' + st[1] + ' strides' : ''), steps: steps };
+    }
+    if (next.kind === 'long') {
+      const txt = pl.long || '';
+      if (/המירוץ/.test(txt)) return null;
+      const t = /מבחן\s*(\d+)\s*ק/.exec(txt);
+      if (t) return { name: W + 'Test ' + t[1] + 'km', steps: gTest(+t[1]) };
+      const km = /^(\d+)\s*ק[״"]מ/.exec(txt);
+      if (!km) {
+        const mm = /(\d+)\s*דק/.exec(txt);
+        return mm ? { name: W + 'Long ' + mm[1] + 'min', steps: [gStep('interval', 'time', +mm[1] * 60, G_EASY_HR)] } : null;
+      }
+      const total = +km[1], name = W + 'Long ' + total + 'km';
+      const mid = /(\d+)\s*[×x]\s*(\d+)\s*ק[״"]מ ב-(\d:\d\d)/.exec(txt);
+      if (mid) {   // 16 ק״מ, באמצע 2×4 ק״מ בקצב: ק״מ קל ביניהם, השאר מתחלק לפני ואחרי
+        const n = +mid[1], len = +mid[2], easyKm = total - n * len - n;
+        const pre = Math.ceil(easyKm / 2);
+        return { name: name, steps: [gStep('interval', 'distance', pre * 1000, G_EASY_HR),
+          { repeat: n, steps: [gStep('interval', 'distance', len * 1000, gPace(mid[3])), gStep('recovery', 'distance', 1000, G_EASY_HR)] },
+          gStep('interval', 'distance', (easyKm - pre) * 1000, G_EASY_HR)] };
+      }
+      const last = /(\d+)\s*אחרונים ב-(\d:\d\d)/.exec(txt);
+      if (last) return { name: name, steps: [gStep('interval', 'distance', (total - +last[1]) * 1000, G_EASY_HR),
+                                               gStep('interval', 'distance', +last[1] * 1000, gPace(last[2]))] };
+      return { name: name, steps: [gStep('interval', 'distance', total * 1000, G_EASY_HR)] };
+    }
+    return null;
+  }
+  function garminDefaultDate(next) {
+    const pl = PLAN[next.week], start = new Date(pl.start + 'T00:00:00');
+    const sun = new Date(start.getTime() - start.getDay() * DAY_MS);
+    let d = new Date(sun.getTime() + ({ quality: 1, easy: 3, long: 5 }[next.kind] || 0) * DAY_MS);
+    if (d < start) d = start;
+    const t = todayStart();
+    return d < t ? t : d;
+  }
+  function gStepHtml(x) {
+    if (x.repeat) return '<li><b>' + x.repeat + ' פעמים:</b><ul class="pr-4 space-y-0.5">' + x.steps.map(gStepHtml).join('') + '</ul></li>';
+    const L = { warmup: 'חימום', interval: 'ריצה', recovery: 'התאוששות', cooldown: 'שחרור' };
+    const amt = x.c === 'time' ? (x.v % 60 ? x.v + ' שנ׳' : x.v / 60 + ' דק׳') : (x.v >= 1000 ? x.v / 1000 + ' ק״מ' : x.v + ' מ׳');
+    const tg = x.tg && x.tg.pace ? ' · קצב ' + ltr(x.tg.pace[1] + '–' + x.tg.pace[0])
+             : x.tg && x.tg.hr ? ' · דופק ' + ltr(x.tg.hr[0] + '–' + x.tg.hr[1]) : '';
+    return '<li>' + (L[x.t] || x.t) + ' · <span class="font-mono-num">' + amt + '</span>' + tg + '</li>';
   }
 
   function getNextWorkout(currentWeekIdx, completions) {
@@ -3550,6 +3649,8 @@
     // ── next workout
     const next = getNextWorkout(curWi, completions);
     const nextPlan = next ? PLAN[next.week] : null;
+    const GW = next ? garminWorkoutFor(next) : null;
+    GARMIN_PENDING = GW;
     const weekBlock = buildWeekBanner(curWi, curWeekKm);
     const nextCard = next ? (
       '<div class="lg:col-span-7 ds-card p-5 space-y-5">' +
@@ -3575,10 +3676,21 @@
           '<div class="ds-subbox p-3 text-xs sm:text-sm font-medium flex items-start gap-2" style="background: var(--warn-soft); color: var(--warn-fg);">' +
             '<span>💡</span><span>חימום מלא של 15 דקות לפני האינטרוולים, ושתייה של 500 מ״ל לפחות.</span>' +
           '</div>' : '') +
-        (canUseGarmin() ?
-          '<div class="flex flex-wrap items-center gap-2">' +
-            '<button type="button" id="garmin-probe-btn" class="ds-btn px-3 py-1.5 text-xs">⌚ בדיקת חיבור לגרמין</button>' +
-            '<span id="garmin-msg" class="text-xs" style="color: var(--muted);"></span>' +
+        (canUseGarmin() && GW ?
+          '<div class="space-y-2">' +
+            '<button type="button" id="garmin-open-btn" class="ds-btn px-3 py-1.5 text-xs" aria-expanded="false" aria-controls="garmin-preview">⌚ שלח לשעון</button>' +
+            '<div id="garmin-preview" class="ds-subbox p-3 space-y-2 text-xs sm:text-sm" style="display:none;">' +
+              '<p class="font-bold">כך האימון ייבנה בגרמין:</p>' +
+              '<p>שם: ' + ltr(GW.name) + '</p>' +
+              '<ul class="space-y-0.5">' + GW.steps.map(gStepHtml).join('') + '</ul>' +
+              '<div class="flex flex-wrap items-center gap-2 pt-1">' +
+                '<label for="garmin-date">תאריך:</label>' +
+                '<input id="garmin-date" type="date" class="ds-input px-2 py-1 text-xs font-mono-num" value="' + garminDefaultDate(next).toLocaleDateString('en-CA') + '" min="' + todayStart().toLocaleDateString('en-CA') + '">' +
+                '<button type="button" id="garmin-send-btn" class="ds-btn px-3 py-1 text-xs">אשר ושלח</button>' +
+                '<button type="button" id="garmin-cancel-btn" class="ds-btn px-3 py-1 text-xs">ביטול</button>' +
+              '</div>' +
+            '</div>' +
+            '<div id="garmin-msg" class="text-xs" style="color: var(--muted);"></div>' +
           '</div>' : '') +
       '</div>'
     ) : '';
@@ -3905,26 +4017,45 @@
       document.getElementById('insights-chevron').style.transform = 'rotate(' + (INSIGHTS_OPEN ? 180 : 0) + 'deg)';
       insBtn.setAttribute('aria-expanded', INSIGHTS_OPEN);
     });
-    const gBtn = document.getElementById('garmin-probe-btn');
-    if (gBtn) gBtn.addEventListener('click', async () => {
-      if (!canUseGarmin()) return;
-      const msg = document.getElementById('garmin-msg');
-      gBtn.disabled = true; msg.textContent = 'בודק…';
-      try {
-        const { data } = await sb.auth.getSession();
-        const tok = data && data.session ? data.session.access_token : null;
-        if (!tok) { msg.textContent = 'צריך להתחבר מחדש לאתר.'; return; }
-        const res = await fetch('/api/garmin', { method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-          body: JSON.stringify({ action: 'probe' }) });
-        let out = {};
-        try { out = await res.json(); } catch (e) {}
-        if (out.ok) msg.textContent = '✅ מחובר לגרמין' + (out.name ? ': ' + out.name : '') + (out.token_saved === false ? ' · ⚠️ החיבור התחדש ולא נשמר' : '') + '.';
-        else msg.textContent = '❌ החיבור נכשל (' + res.status + (out.error ? ', ' + out.error : '') + ')' + (out.detail ? ': ' + out.detail : '') + '.';
-      } catch (e) {
-        msg.textContent = '❌ לא הצלחתי לפנות לשרת.'; console.warn('garmin', e);
-      } finally { gBtn.disabled = false; }
-    });
+    const gOpen = document.getElementById('garmin-open-btn');
+    if (gOpen) {
+      const box = document.getElementById('garmin-preview'), msg = document.getElementById('garmin-msg');
+      const toggle = open => { box.style.display = open ? '' : 'none'; gOpen.setAttribute('aria-expanded', open); };
+      gOpen.addEventListener('click', () => { msg.textContent = ''; toggle(box.style.display === 'none'); });
+      document.getElementById('garmin-cancel-btn').addEventListener('click', () => toggle(false));
+      const send = document.getElementById('garmin-send-btn');
+      send.addEventListener('click', async () => {
+        if (!canUseGarmin() || !GARMIN_PENDING) return;
+        const date = document.getElementById('garmin-date').value;
+        if (!date) { msg.textContent = 'בחר תאריך.'; return; }
+        send.disabled = true; gOpen.disabled = true; msg.textContent = 'שולח לגרמין…';
+        try {
+          const { data } = await sb.auth.getSession();
+          const tok = data && data.session ? data.session.access_token : null;
+          if (!tok) { msg.textContent = 'צריך להתחבר מחדש לאתר.'; return; }
+          const res = await fetch('/api/garmin', { method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+            body: JSON.stringify({ action: 'create', name: GARMIN_PENDING.name, date: date, steps: GARMIN_PENDING.steps }) });
+          let out = {};
+          try { out = await res.json(); } catch (e) {}
+          if (!out.ok) {
+            msg.textContent = '❌ השליחה נכשלה (' + res.status + (out.error ? ', ' + out.error : '') + ')' + (out.detail ? ': ' + out.detail : '') + '.';
+            return;
+          }
+          toggle(false);
+          const d = new Date(out.date + 'T00:00:00');
+          msg.innerHTML = '<div class="ds-subbox p-3 space-y-1.5" style="color: var(--ink);">' +
+            '<p class="font-bold">✅ ' + (out.created ? 'האימון נוצר בגרמין' : 'האימון כבר היה בגרמין בשם הזה') +
+              (out.scheduled ? ' ושובץ ל-' : ', ומשובץ ל-') + fmtDM(d) + todayTag(isTodayDay(d)) + '.</p>' +
+            '<p>כך הוא נשמר בגרמין:</p><ul class="space-y-0.5">' + (out.steps || []).map(gStepHtml).join('') + '</ul>' +
+            (out.others && out.others.length ? '<p>⚠️ באותו יום משובץ גם: ' + out.others.map(o => ltr(o)).join(', ') + '. לא מחקתי כלום.</p>' : '') +
+            (out.token_saved === false ? '<p>⚠️ החיבור לגרמין התחדש ולא נשמר. כדאי לבדוק שהסוכן היומי עובד.</p>' : '') +
+            '<p>עכשיו סנכרן את השעון באפליקציית Garmin Connect.</p></div>';
+        } catch (e) {
+          msg.textContent = '❌ לא הצלחתי לפנות לשרת.'; console.warn('garmin', e);
+        } finally { send.disabled = false; gOpen.disabled = false; }
+      });
+    }
     const testSave = document.getElementById('test-save-btn');
     if (testSave) testSave.addEventListener('click', async () => {
       if (IS_VIEWER || IS_DEMO) return;
