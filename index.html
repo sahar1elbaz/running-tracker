@@ -2128,6 +2128,12 @@
     return { running_easy:'🏃', running_quality:'⚡', running_long:'🏃‍♂️', crossfit:'💪' }[t] || '🏃';
   }
 
+  /* חיבור לגרמין מהאתר: רק לבעל החיבור, לא לצופה ולא במצב הדגמה (גם השרת וגם Supabase בודקים את זה) */
+  const GARMIN_OWNER_UID = '22017c97-0335-4363-baaa-e5602cf48418';
+  function canUseGarmin() {
+    return !IS_VIEWER && !IS_DEMO && !!(SESSION && SESSION.user && SESSION.user.id === GARMIN_OWNER_UID);
+  }
+
   function getNextWorkout(currentWeekIdx, completions) {
     const plan = PLAN[currentWeekIdx];
     if (!plan) return null;
@@ -3569,6 +3575,11 @@
           '<div class="ds-subbox p-3 text-xs sm:text-sm font-medium flex items-start gap-2" style="background: var(--warn-soft); color: var(--warn-fg);">' +
             '<span>💡</span><span>חימום מלא של 15 דקות לפני האינטרוולים, ושתייה של 500 מ״ל לפחות.</span>' +
           '</div>' : '') +
+        (canUseGarmin() ?
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<button type="button" id="garmin-probe-btn" class="ds-btn px-3 py-1.5 text-xs">⌚ בדיקת חיבור לגרמין</button>' +
+            '<span id="garmin-msg" class="text-xs" style="color: var(--muted);"></span>' +
+          '</div>' : '') +
       '</div>'
     ) : '';
 
@@ -3893,6 +3904,26 @@
       document.getElementById('insights-body').style.display = INSIGHTS_OPEN ? '' : 'none';
       document.getElementById('insights-chevron').style.transform = 'rotate(' + (INSIGHTS_OPEN ? 180 : 0) + 'deg)';
       insBtn.setAttribute('aria-expanded', INSIGHTS_OPEN);
+    });
+    const gBtn = document.getElementById('garmin-probe-btn');
+    if (gBtn) gBtn.addEventListener('click', async () => {
+      if (!canUseGarmin()) return;
+      const msg = document.getElementById('garmin-msg');
+      gBtn.disabled = true; msg.textContent = 'בודק…';
+      try {
+        const { data } = await sb.auth.getSession();
+        const tok = data && data.session ? data.session.access_token : null;
+        if (!tok) { msg.textContent = 'צריך להתחבר מחדש לאתר.'; return; }
+        const res = await fetch('/api/garmin', { method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+          body: JSON.stringify({ action: 'probe' }) });
+        let out = {};
+        try { out = await res.json(); } catch (e) {}
+        if (out.ok) msg.textContent = '✅ מחובר לגרמין' + (out.name ? ': ' + out.name : '') + (out.token_saved === false ? ' · ⚠️ החיבור התחדש ולא נשמר' : '') + '.';
+        else msg.textContent = '❌ החיבור נכשל (' + res.status + (out.error ? ', ' + out.error : '') + ')' + (out.detail ? ': ' + out.detail : '') + '.';
+      } catch (e) {
+        msg.textContent = '❌ לא הצלחתי לפנות לשרת.'; console.warn('garmin', e);
+      } finally { gBtn.disabled = false; }
     });
     const testSave = document.getElementById('test-save-btn');
     if (testSave) testSave.addEventListener('click', async () => {
