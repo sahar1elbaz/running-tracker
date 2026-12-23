@@ -1413,6 +1413,7 @@
   let PROFILE = null;
   let DEMO_MODE = false;
   let LAST_ROWS = [];
+  let LEGS_LOG = [];      // שורות גולמיות מטבלת strength_sessions (לרץ בלבד)
   let TESTS = [];         // שורות גולמיות מטבלת test_results
   let FORMULA_OPEN = false;
   const OPEN_SECS = new Set(['next', 'last']);   // אילו סקשנים פתוחים (נשמר בין רינדורים)
@@ -1438,12 +1439,12 @@
     { week: 4, label: '4 – הורדה + מבחן', dates: '6–12.12', start: '2026-12-06', km: 23, qual: 'מבחן 5 ק״מ',    qd: { test: true }, easy: '30 דק׳ קל',            long: '10 ק״מ קל',                  cf: 3 },
     { week: 5, label: '5',            dates: '13–19.12', start: '2026-12-13', km: 31,  qual: '2×15 דק׳ ב-4:40',  qd: { reps: 2, pace: '4:40' }, easy: '45 דק׳ + 6 סטריידים',  long: '14 ק״מ קל',                  cf: 3 },
     { week: 6, label: '6', dates: '20–26.12', start: '2026-12-20', km: 31, qual: '5×1 ק״מ ב-4:15', qd: { reps: 5, pace: '4:15' }, easy: '45 דק׳ קל', long: '15 ק״מ, 3 אחרונים ב-4:50', cf: 1, cfMax: 2, notes: { long: 'אם דופק המנוחה בבוקר 58 ומעלה: כל ה-15 ק״מ בקל, בלי הסיום המהיר.' } },
-    { week: 7, label: '7', dates: '27.12–2.1', start: '2026-12-27', km: 34, qual: '3×2 ק״מ ב-4:50', qd: { reps: 3, pace: '4:50' }, easy: '45 דק׳ + 6 סטריידים', long: '16 ק״מ קל', cf: 1, cfMax: 2, legs: { main: '2 סטים, משקל קל (שבוע היכרות)', short: true } },
+    { week: 7, label: '7', dates: '27.12–2.1', start: '2026-12-27', km: 34, qual: '3×2 ק״מ ב-4:50', qd: { reps: 3, pace: '4:50' }, easy: '45 דק׳ + 6 סטריידים', long: '16 ק״מ קל', cf: 1, cfMax: 2, legs: { main: '2 סטים, בלי משקל (שבוע היכרות)', short: true } },
     { week: 8, label: '8 – הורדה + מבחן', dates: '3–9.1', start: '2027-01-03', km: 27, qual: 'מבחן 5 ק״מ', qd: { test: true }, easy: '35 דק׳ קל', long: '12 ק״מ קל', cf: 1, cfMax: 2, legs: { short: true }, notes: { quality: 'עד 22:30: היעד 1:40 נשאר פתוח. 22:30 עד 23:00: נשארים על 1:42. מעל 23:00: עוד לא מחליטים, מחכים למבחן 10 ק״מ.' } },
     { week: 9, label: '9', dates: '10–16.1', start: '2027-01-10', km: 38, qual: '4×2 ק״מ ב-4:45', qd: { reps: 4, pace: '4:45' }, easy: '45 דק׳ + 6 סטריידים', long: '17 ק״מ, 5 אחרונים ב-4:50', cf: 1, cfMax: 2, legs: { main: '3 סטים', short: true }, opt: true },
     { week: 10, label: '10', dates: '17–23.1', start: '2027-01-17', km: 38, qual: '6×1 ק״מ ב-4:20', qd: { reps: 6, pace: '4:20' }, easy: '50 דק׳ קל', long: '18 ק״מ קל', cf: 1, cfMax: 2, legs: { main: '3 סטים', short: true }, opt: true },
     { week: 11, label: '11', dates: '24–30.1', start: '2027-01-24', km: 40, qual: '3×3 ק״מ ב-4:47', qd: { reps: 3, pace: '4:47' }, easy: '40 דק׳ + 6 סטריידים', long: '19 ק״מ קל', cf: 1, cfMax: 2, legs: { main: '3 סטים', short: true }, opt: true },
-    { week: 12, label: '12 – הורדה + מבחן', dates: '31.1–6.2', start: '2027-01-31', km: 30, qual: '4×1 ק״מ ב-4:20', qd: { reps: 4, pace: '4:20' }, easy: '40 דק׳ קל', long: 'מבחן 10 ק״מ', cf: 1, cfMax: 2, legs: { main: '2 סטים, משקל קל' }, notes: { long: 'עד 45:10: אפשר ללכת על 1:40. עד 46:00: נשארים על 1:42. מעל 46:00: יעד של 1:43 עד 1:45.' } },
+    { week: 12, label: '12 – הורדה + מבחן', dates: '31.1–6.2', start: '2027-01-31', km: 30, qual: '4×1 ק״מ ב-4:20', qd: { reps: 4, pace: '4:20' }, easy: '40 דק׳ קל', long: 'מבחן 10 ק״מ', cf: 1, cfMax: 2, legs: { main: '2 סטים, קל' }, notes: { long: 'עד 45:10: אפשר ללכת על 1:40. עד 46:00: נשארים על 1:42. מעל 46:00: יעד של 1:43 עד 1:45.' } },
     { week: 13, label: '13 – שיא', dates: '7–13.2', start: '2027-02-07', km: 40, qual: '2×5 ק״מ ב-4:47', qd: { reps: 2, pace: '4:47' }, easy: '45 דק׳ קל', long: '18 ק״מ, 6 אחרונים ב-4:50', cf: 1, cfMax: 2, legs: { main: '2 סטים, בלי להעלות משקל' }, notes: { quality: 'רק אם מבחן 10 ק״מ יצא עד 45:10: לרוץ ב-4:44 במקום 4:47.' } },
     { week: 14, label: '14 – טייפר', dates: '14–20.2', start: '2027-02-14', km: 29, qual: '3×2 ק״מ ב-4:47', qd: { reps: 3, pace: '4:47' }, easy: '40 דק׳ קל', long: '12 ק״מ קל', cf: 1, legs: { short: true } },
     { week: 15, label: '15 – מירוץ', dates: '21–27.2', start: '2027-02-21', km: 32, qual: '30 דק׳ קל עם 3×1 ק״מ ב-4:47', qd: null, easy: '20 דק׳ + 4 סטריידים', long: 'המירוץ 21.1 ק״מ', cf: 1 }
@@ -1926,6 +1927,15 @@
     } catch (e) { console.warn('tests', e); return []; }
   }
 
+  async function fetchLegs() {
+    if (IS_VIEWER) return [];
+    try {
+      const { data, error } = await sb.from('strength_sessions').select('*').eq('user_id', DATA_UID).order('session_date', { ascending: false });
+      if (error) throw new Error(error.message);
+      return data || [];
+    } catch (e) { console.warn('strength_sessions', e); return []; }
+  }
+
   /* עדכון אחרון של הסוכן — חותמת זמן בלבד (טבלת sync_log), בלי חישובים */
   async function fetchLastSync() {
     try {
@@ -2061,7 +2071,14 @@
       slots.extra.push(...easy.filter(r => r !== best));
     }
     slots.extra.sort((a, b) => new Date(a.ts) - new Date(b.ts));
-    slots.cf = rows.filter(r => r.type === 'crossfit');
+    // אימון רגליים שסומן „נרשם גם בשעון” מגיע מגרמין כ-crossfit: לא סופרים אותו כקרוספיט
+    const legDays = LEGS_LOG.filter(x => x.on_watch).map(x => x.session_date);
+    slots.cf = rows.filter(r => {
+      if (r.type !== 'crossfit') return false;
+      const i = legDays.indexOf(ilDateKey(r.ts));
+      if (i < 0) return true;
+      legDays.splice(i, 1); return false;
+    });
     return slots;
   }
   function weekCompletions(rows, wi) {
@@ -2150,15 +2167,224 @@
 
   /* קרוספיט: מינימום ומקסימום לשבוע. חיזוק רגליים: אימון מרכזי ואימון קצר (פירוט: claude/half-marathon-plan.md) */
   function cfTarget(pl) { return pl ? (pl.cfMax && pl.cfMax > pl.cf ? pl.cf + '–' + pl.cfMax : String(pl.cf)) : '1'; }
-  const LEGS_MAIN = ['סקוואט (מוט או גובלט) · 5 חזרות', 'דדליפט רומני (RDL) · 6 חזרות', 'ספליט סקוואט · 6 לכל רגל', 'הרמות עקב, ברך ישרה · 12 חזרות'];
-  const LEGS_SHORT = ['הרמות עקב, ברך כפופה · 2×15', 'גשר ירכיים על רגל אחת · 2×10 לכל רגל', 'ירידה איטית ממדרגה · 2×8 לכל רגל', 'פלאנק צד · 2×30 שנ׳ לכל צד'];
+  /* תרגילי הרגליים: אימון עצמאי, בלי מוט ובלי מאמן. ציוד: מדרגה, כיסא יציב ומשקל אחד. unit: 'reps' או 'sec' */
+  const LEG_EX = {
+    split: { name: 'ספליט סקוואט, רגל אחורית על כיסא', base: 8, unit: 'reps', side: 'לכל רגל', kg: true, q: 'bulgarian split squat form',
+      why: 'מחזק ירך ועכוז בכל רגל בנפרד, כמו בריצה.',
+      setup: 'כיסא יציב צמוד לקיר. עומדים עם הגב אליו, צעד גדול לפניו, ומניחים עליו את גב כף הרגל האחורית.',
+      steps: ['רוב המשקל על הרגל הקדמית, כף הרגל כולה על הרצפה.', 'יורדים ישר למטה, לאט, עד שהירך הקדמית כמעט מקבילה לרצפה.', 'דוחפים את הרצפה עם כל כף הרגל וחוזרים למעלה.', 'מסיימים את כל החזרות ברגל אחת, ואז מחליפים.'],
+      feel: 'קדמת הירך והעכוז של הרגל הקדמית.',
+      avoid: ['הברך קורסת פנימה. היא צריכה לנוע בכיוון האצבעות.', 'דוחפים מהרגל האחורית. היא רק לאיזון.', 'העקב הקדמי מתרומם. מרחיקים מעט את הרגל מהכיסא.'],
+      easier: 'הרגל האחורית על הרצפה במקום על כיסא, ויד על הקיר. כך עושים בשבוע הראשון.', harder: 'משקולת או תיק גב, צמודים לחזה.' },
+    rdl: { name: 'דדליפט רומני על רגל אחת', base: 8, unit: 'reps', side: 'לכל רגל', kg: true, q: 'single leg romanian deadlift form',
+      why: 'מחזק את אחורי הירך והעכוז ומשפר יציבות בקרסול ובאגן.',
+      setup: 'עומדים על רגל אחת ליד קיר, אצבע אחת על הקיר לאיזון. ברך תומכת כפופה מעט.',
+      steps: ['שולחים את האגן לאחור, כאילו סוגרים דלת עם הישבן.', 'הגוף יורד קדימה והרגל החופשית נשלחת לאחור, בקו אחד.', 'עוצרים כשמרגישים מתיחה מאחורי הירך, גם אם לא הגעתם נמוך.', 'חוזרים למעלה בעזרת העכוז, בלי להניף.'],
+      feel: 'אחורי הירך והעכוז של הרגל שעומדים עליה.',
+      avoid: ['גב מתעגל. מקצרים את הטווח ושומרים על חזה פתוח.', 'האגן נפתח הצידה. שתי עצמות האגן פונות לרצפה.', 'כיפוף של הברך במקום תנועה מהאגן.'],
+      easier: 'אצבעות הרגל האחורית נשארות על הרצפה, מעט מאחור.', harder: 'משקולת ביד שמול הרגל התומכת.' },
+    step: { name: 'עלייה על כיסא או מדרגה גבוהה', base: 8, unit: 'reps', side: 'לכל רגל', kg: true, q: 'step up exercise form slow eccentric',
+      why: 'מחזק את הדחיפה קדימה ואת השליטה בברך, חשוב בסוף מרוץ.',
+      setup: 'משטח יציב לגמרי בגובה של עד הברך, צמוד לקיר. אם הכיסא זז, עוברים למדרגה.',
+      steps: ['מניחים את כל כף הרגל על המשטח.', 'נשענים מעט קדימה ועולים בכוח הרגל העליונה בלבד.', 'מזדקפים למעלה עד הסוף.', 'יורדים לאט, 2 עד 3 שניות, ונוגעים ברצפה בעדינות.'],
+      feel: 'הירך והעכוז של הרגל העליונה.',
+      avoid: ['קפיצה מהרגל שעל הרצפה.', 'נפילה מהירה בירידה.', 'הברך קורסת פנימה.'],
+      easier: 'מדרגה רגילה, ויד על מעקה או קיר.', harder: 'ירידה של 3 שניות, ואחר כך תיק גב.' },
+    calf: { name: 'הרמות עקב על רגל אחת', base: 12, unit: 'reps', side: 'לכל רגל', kg: true, q: 'single leg calf raise on step form',
+      why: 'מחזק את השוק וגיד האכילס, שסופגים עומס גדול בכל צעד בריצה.',
+      setup: 'עומדים על קצה מדרגה עם קדמת כף הרגל, העקב באוויר. יד על מעקה או קיר.',
+      steps: ['ברך ישרה.', 'עולים הכי גבוה שאפשר ועוצרים שנייה.', 'יורדים לאט, עד שהעקב מעט מתחת למדרגה.', 'מסיימים רגל אחת ואז מחליפים.'],
+      feel: 'החלק העליון של השוק.',
+      avoid: ['קפיצות מהירות בלי עצירה למעלה.', 'גלגול של הקרסול החוצה. הלחץ על הבוהן הגדולה.'],
+      easier: 'עולים על שתי רגליים ויורדים על אחת.', harder: 'תיק גב עם משקל.' },
+    soleus: { name: 'הרמות עקב, ברך כפופה', base: 15, unit: 'reps', side: 'לכל רגל', kg: false, q: 'bent knee single leg calf raise soleus',
+      why: 'מחזק את השריר העמוק בשוק, זה שעובד הכי הרבה בריצה ארוכה.',
+      setup: 'עומדים מול קיר על רגל אחת, ידיים על הקיר, ברך כפופה מעט.',
+      steps: ['שומרים על אותה כפיפה בברך לאורך כל התרגיל.', 'מרימים את העקב גבוה, עוצרים שנייה.', 'יורדים לאט עד הרצפה.'],
+      feel: 'החלק התחתון והעמוק של השוק.',
+      avoid: ['הברך מתיישרת בעלייה.', 'הגוף נע קדימה ואחורה במקום למעלה.'],
+      easier: 'על שתי רגליים יחד.', harder: 'על קצה מדרגה, בירידה של 3 שניות.' },
+    bridge: { name: 'גשר ירכיים על רגל אחת', base: 10, unit: 'reps', side: 'לכל רגל', kg: false, q: 'single leg glute bridge form',
+      why: 'מפעיל את העכוז ומייצב את האגן בריצה.',
+      setup: 'שוכבים על הגב, ברך אחת כפופה וכף הרגל על הרצפה, הרגל השנייה באוויר.',
+      steps: ['לוחצים את העקב לרצפה ומרימים את האגן.', 'עוצרים שנייה למעלה, בקו ישר מהכתף לברך.', 'יורדים לאט בלי להתיישב לגמרי.'],
+      feel: 'העכוז של הרגל שעל הרצפה.',
+      avoid: ['קשת בגב התחתון. מכווצים בטן.', 'צד אחד של האגן צונח.', 'אם אחורי הירך נתפס, מקרבים את העקב לישבן.'],
+      easier: 'שתי רגליים על הרצפה.', harder: 'ירידה של 3 שניות.' },
+    down: { name: 'ירידה איטית ממדרגה', base: 8, unit: 'reps', side: 'לכל רגל', kg: false, q: 'eccentric step down exercise knee control',
+      why: 'מלמד את הברך להישאר יציבה בנחיתה, ועוזר במניעת כאבי ברך.',
+      setup: 'עומדים על מדרגה נמוכה על רגל אחת, הרגל השנייה באוויר לפני המדרגה. יד ליד קיר.',
+      steps: ['מכופפים לאט את הברך התומכת, 3 שניות.', 'נוגעים עם העקב השני ברצפה, בלי להעביר אליו משקל.', 'חוזרים למעלה בכוח הרגל התומכת.'],
+      feel: 'קדמת הירך וצד העכוז של הרגל התומכת.',
+      avoid: ['הברך קורסת פנימה.', 'האגן צונח לצד אחד.', 'נפילה בסוף התנועה.'],
+      easier: 'מדרגה נמוכה יותר, או החזקה בקיר.', harder: 'מדרגה מעט גבוהה יותר.' },
+    plank: { name: 'פלאנק צד', base: 30, unit: 'sec', side: 'לכל צד', kg: false, q: 'side plank form',
+      why: 'מחזק את צד הגוף והאגן, ושומר על יציבה כשמתעייפים.',
+      setup: 'שוכבים על הצד, מרפק בדיוק מתחת לכתף, רגליים זו על זו.',
+      steps: ['מרימים את האגן עד שהגוף בקו ישר.', 'מכווצים בטן ועכוז ונושמים רגיל.', 'מחזיקים את הזמן, יורדים ומחליפים צד.'],
+      feel: 'צד הבטן וצד הירך התחתונים.',
+      avoid: ['האגן צונח.', 'הכתף עולה לאוזן.', 'עוצרים את הנשימה.'],
+      easier: 'ברכיים כפופות ועל הרצפה.', harder: 'מרימים את הרגל העליונה.' }
+  };
+  const LEG_KIND = {
+    main: { title: 'אימון עיקרי', min: 30, dow: 1, when: 'שני, אחרי ריצת האיכות', ids: ['split', 'rdl', 'step', 'calf'],
+      tip: 'אותו יום, אחרי הריצה (עדיף כמה שעות אחריה). דקה וחצי מנוחה בין סטים. עוצרים כשנשארו כוחות לעוד 2 עד 3 חזרות. לא בחמישי, לפני הריצה הארוכה.' },
+    short: { title: 'אימון קצר', min: 12, dow: 3, when: 'רביעי, אחרי הריצה הקלה', ids: ['soleus', 'bridge', 'down', 'plank'],
+      tip: 'מיד אחרי הריצה הקלה, בלי משקל ולא עד כשל.' }
+  };
+  const LEG_EFFORT = { easy: 'קל', medium: 'בינוני', hard: 'קשה' };
+  function legSets(pl, kind) {
+    if (kind === 'short') return 2;
+    const m = /(\d+) סטים/.exec(pl && pl.legs && pl.legs.main || '');
+    return m ? +m[1] : 2;
+  }
+  function legAmt(ex, n) { return n + (ex.unit === 'sec' ? ' שנ׳ ' : ' חזרות ') + ex.side; }
+  function legExBtn(id, sub) {
+    const ex = LEG_EX[id];
+    return '<button type="button" class="ds-subbox detail-row-btn" data-act="ex:' + id + '" style="width:100%;">' +
+      '<span><span class="font-bold text-sm">' + ex.name + '</span><span class="block text-xs mt-0.5" style="color: var(--muted);">' + sub + '</span></span>' +
+      '<span class="text-xs font-bold shrink-0" style="color: var(--accent);">הסבר ‹</span></button>';
+  }
+  function legList(pl, kind) {
+    return '<div class="space-y-2">' + LEG_KIND[kind].ids.map(id => legExBtn(id, legSets(pl, kind) + ' סטים · ' + legAmt(LEG_EX[id], LEG_EX[id].base))).join('') + '</div>';
+  }
+  function showExercise(id) {
+    const ex = LEG_EX[id];
+    if (!ex) return;
+    const list = (a, tag) => '<' + tag + ' class="space-y-1 pr-5 text-sm" style="list-style:' + (tag === 'ol' ? 'decimal' : 'disc') + ';">' + a.map(x => '<li>' + x + '</li>').join('') + '</' + tag + '>';
+    const box = (t, b) => '<div class="ds-subbox p-4 space-y-2"><h3 class="text-sm font-extrabold">' + t + '</h3>' + b + '</div>';
+    const pr = t => '<p class="text-sm">' + t + '</p>';
+    openDetail('🦵 ' + ex.name,
+      pr('<b>' + legAmt(ex, ex.base) + '.</b> ' + ex.why) +
+      box('איך מתחילים', pr(ex.setup)) + box('איך מבצעים', list(ex.steps, 'ol')) +
+      box('איפה מרגישים', pr(ex.feel)) + box('טעויות נפוצות', list(ex.avoid, 'ul')) +
+      box('להתאים את הקושי', pr('<b>קל יותר:</b> ' + ex.easier) + pr('<b>קשה יותר:</b> ' + ex.harder)) +
+      pr('<b>לעצור</b> אם יש כאב חד, כאב בנקודה אחת או כאב במפרק. שריר עייף זה בסדר.') +
+      '<a class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs inline-block" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.q) + '">🎥 חיפוש סרטוני הדגמה ביוטיוב</a>');
+  }
+
+  /* המלצה לפעם הבאה, לפי הרישום האחרון: חזרות ← ירידה איטית ← משקל. חישוב בדפדפן בלבד */
+  function legNext(id, sess, pl) {
+    const ex = LEG_EX[id], x = (sess.exercises || []).find(e => e.id === id);
+    const u = ex.unit === 'sec' ? 'שנ׳' : 'חזרות';
+    if (sess.pain >= 6) return 'לדלג עד שהכאב חולף';
+    if (sess.pain >= 4) return 'סט אחד פחות' + (x && x.kg ? ', בלי משקל' : '');
+    if (!x || !x.sets) return legAmt(ex, ex.base);
+    const same = x.reps + ' ' + u + (x.kg ? ', ' + x.kg + ' ק״ג' : '') + (x.slow ? ', ירידה איטית' : '');
+    const hold = !pl || pl.week >= 12 || (pl.legs && !pl.legs.main);
+    if (hold || sess.completion === 'partial' || sess.effort !== 'easy') return 'להישאר: ' + same;
+    const step = ex.unit === 'sec' ? 5 : 2, top = ex.base + (ex.unit === 'sec' ? 15 : 2);
+    if (x.reps < top) return 'לעלות ל-' + Math.min(top, x.reps + step) + ' ' + u;
+    if (ex.unit === 'sec') return 'להישאר: ' + same;
+    if (!x.slow) return 'אותו מספר, בירידה של 3 שניות';
+    return ex.kg ? 'לעלות ל-' + ((+x.kg || 0) + 2) + ' ק״ג, ' + ex.base + ' חזרות' : 'להישאר: ' + same;
+  }
+  function legLast(kind) { return LEGS_LOG.filter(x => x.kind === kind).sort((a, b) => b.session_date.localeCompare(a.session_date))[0] || null; }
+  function legDate(key) { const d = new Date(key + 'T00:00:00'); return 'יום ' + HE_DAYS[d.getDay()] + ' ' + fmtDM(d); }
+  function legDone(wi, kind) { return LEGS_LOG.find(x => x.kind === kind && getWeekOf(new Date(x.session_date + 'T00:00:00')) === wi) || null; }
+  const legCanLog = () => !IS_VIEWER && !IS_DEMO && !!SESSION;
+
+  function showLegsForm(kind) {
+    if (!legCanLog() || !LEG_KIND[kind]) return;
+    const K = LEG_KIND[kind], pl = PLAN[getCurrentWeekIndex()], last = legLast(kind);
+    const today = todayStart().toLocaleDateString('en-CA');
+    const num = (cls, v, max, label, step) => '<label class="text-xs font-bold">' + label + '<input type="number" inputmode="decimal" class="ds-input px-2 py-1.5 text-sm font-mono-num ' + cls + '" style="width:100%;" min="0" max="' + max + '" step="' + (step || 1) + '" value="' + v + '"></label>';
+    const pick = (name, opts, def) => '<div class="flex flex-wrap gap-2">' + opts.map(o => '<label class="ds-chip cursor-pointer"><input type="radio" name="' + name + '" value="' + o[0] + '"' + (o[0] === def ? ' checked' : '') + '> ' + o[1] + '</label>').join('') + '</div>';
+    openDetail('🦵 סימון ' + K.title,
+      '<form id="legs-form" class="space-y-4">' +
+        '<div class="flex gap-2">' + ['main', 'short'].map(k => '<button type="button" class="ds-chip ' + (k === kind ? 'ds-chip-accent' : '') + '" data-act="legsform:' + k + '">' + LEG_KIND[k].title + '</button>').join('') + '</div>' +
+        '<label class="text-sm font-bold block">מתי<input id="legs-date" type="date" class="ds-input px-3 py-2 text-sm font-mono-num" style="width:100%;" value="' + today + '" max="' + today + '" min="' + PLAN[0].start + '"></label>' +
+        '<div class="space-y-1.5"><p class="text-sm font-bold">איך היה</p>' + pick('lg-comp', [['full', 'ביצעתי הכול'], ['partial', 'חלק מהאימון']], 'full') + '</div>' +
+        '<div class="space-y-2"><p class="text-sm font-bold">תרגילים <span class="font-medium text-xs" style="color: var(--muted);">' + (last ? '(מולא לפי הפעם הקודמת)' : '') + ' סטים 0 = לא ביצעתי</span></p>' +
+          K.ids.map(id => { const ex = LEG_EX[id], x = last && (last.exercises || []).find(e => e.id === id);
+            return '<div class="ds-subbox p-3 space-y-2" data-legex="' + id + '"><p class="text-sm font-bold">' + ex.name + '</p>' +
+              '<div class="grid grid-cols-3 gap-2">' + num('lx-sets', legSets(pl, kind), 10, 'סטים') + num('lx-reps', x && x.reps || ex.base, 120, ex.unit === 'sec' ? 'שניות' : 'חזרות') +
+              (ex.kg ? num('lx-kg', x && x.kg || 0, 100, 'ק״ג', 0.5) : '<span></span>') + '</div>' +
+              (ex.unit === 'sec' ? '' : '<label class="text-xs font-medium"><input type="checkbox" class="lx-slow"' + (x && x.slow ? ' checked' : '') + '> ירידה של 3 שניות</label>') + '</div>'; }).join('') + '</div>' +
+        '<div class="space-y-1.5"><p class="text-sm font-bold">מאמץ</p>' + pick('lg-eff', [['easy', 'קל'], ['medium', 'בינוני'], ['hard', 'קשה']], 'medium') + '</div>' +
+        '<label class="text-sm font-bold block">כאב: <span id="legs-pain-v" class="font-mono-num">0</span> מתוך 10<input id="legs-pain" type="range" min="0" max="10" value="0" style="width:100%; direction:ltr;"></label>' +
+        '<label class="text-sm font-medium block"><input id="legs-watch" type="checkbox"> נרשם גם בשעון (כדי שלא ייספר כקרוספיט)</label>' +
+        '<label class="text-sm font-bold block">הערה<textarea id="legs-note" class="ds-input px-3 py-2 text-sm" style="width:100%;" rows="2" maxlength="500" placeholder="לא חובה"></textarea></label>' +
+        '<p id="legs-msg" class="text-sm font-bold" role="status"></p>' +
+        '<button type="submit" id="legs-save" class="ds-btn ds-btn-primary px-4 py-2.5 text-sm font-bold" style="width:100%;">שמור</button>' +
+      '</form>');
+    const f = document.getElementById('legs-form'), pain = document.getElementById('legs-pain');
+    pain.addEventListener('input', () => { document.getElementById('legs-pain-v').textContent = pain.value; });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const msg = document.getElementById('legs-msg'), btn = document.getElementById('legs-save');
+      const date = document.getElementById('legs-date').value;
+      if (!date) { msg.textContent = 'בחר תאריך.'; return; }
+      const ex = Array.from(f.querySelectorAll('[data-legex]')).map(b => { const v = c => { const i = b.querySelector(c); return i ? Math.max(0, +i.value || 0) : 0; }, sl = b.querySelector('.lx-slow');
+        return { id: b.dataset.legex, sets: v('.lx-sets'), reps: v('.lx-reps'), kg: v('.lx-kg'), slow: !!(sl && sl.checked) }; });
+      if (!ex.some(x => x.sets > 0)) { msg.textContent = 'צריך לפחות תרגיל אחד עם סט.'; return; }
+      const val = n => f.querySelector('input[name="' + n + '"]:checked').value;
+      btn.disabled = true; msg.textContent = 'שומר…';
+      const { error } = await sb.from('strength_sessions').insert({ user_id: DATA_UID, session_date: date, kind: kind, completion: val('lg-comp'), effort: val('lg-eff'),
+        pain: +pain.value, on_watch: document.getElementById('legs-watch').checked, exercises: ex, note: document.getElementById('legs-note').value.trim() || null });
+      if (error) {
+        msg.textContent = error.code === '23505' ? 'האימון הזה כבר סומן בתאריך הזה. כדי לתקן, מחק אותו מההיסטוריה וסמן שוב.' : 'השמירה נכשלה, נסה שוב.';
+        btn.disabled = false; console.warn('strength_sessions', error.message); return;
+      }
+      LEGS_LOG = await fetchLegs();
+      OPEN_SECS.add('legs');
+      closeDetail(); rerender();
+    });
+  }
+
+  function showLegsSession(id) {
+    const x = LEGS_LOG.find(q => q.id === id);
+    if (!x) return;
+    const pl = PLAN[getCurrentWeekIndex()], isLast = legLast(x.kind) === x;
+    openDetail('🦵 ' + LEG_KIND[x.kind].title + ' · ' + legDate(x.session_date),
+      '<div class="flex flex-wrap gap-2"><span class="ds-chip">' + (x.completion === 'full' ? '✅ מלא' : '◐ חלקי') + '</span><span class="ds-chip">מאמץ ' + LEG_EFFORT[x.effort] + '</span><span class="ds-chip ' + (x.pain >= 4 ? 'ds-chip-danger' : '') + '">כאב ' + x.pain + ' מתוך 10</span>' + (x.on_watch ? '<span class="ds-chip">⌚ נרשם בשעון</span>' : '') + '</div>' +
+      (x.exercises || []).filter(e => LEG_EX[e.id]).map(e => legExBtn(e.id, (e.sets ? e.sets + ' סטים · ' + legAmt(LEG_EX[e.id], e.reps) + (e.kg ? ' · ' + e.kg + ' ק״ג' : '') + (e.slow ? ' · ירידה איטית' : '') : 'לא בוצע') +
+        (isLast ? '<br><b>לפעם הבאה:</b> ' + legNext(e.id, x, pl) : ''))).join('') +
+      (x.note ? '<p class="ds-subbox p-3 text-sm">' + esc(x.note) + '</p>' : '') +
+      '<p id="legs-del-msg" class="text-sm"></p><button type="button" id="legs-del" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs">🗑️ מחק את הרישום</button>');
+    document.getElementById('legs-del').addEventListener('click', async () => {
+      if (!legCanLog() || !confirm('למחוק את הרישום הזה?')) return;
+      const { error } = await sb.from('strength_sessions').delete().eq('id', x.id);
+      if (error) { document.getElementById('legs-del-msg').textContent = 'המחיקה נכשלה.'; return; }
+      LEGS_LOG = await fetchLegs(); closeDetail(); rerender();
+    });
+  }
+
+  function buildLegsSection(curWi) {
+    const pl = PLAN[curWi], first = PLAN.find(w => w.legs), can = legCanLog();
+    const started = curWi >= first.week, fd = new Date(new Date(first.start + 'T00:00:00').getTime() + DAY_MS);
+    const planned = k => !!(pl.legs && pl.legs[k]);
+    const kinds = ['main', 'short'], due = kinds.filter(planned), done = kinds.map(k => legDone(curWi, k)).filter(Boolean);
+    const line = !started ? 'מתחילים ביום שני ' + fmtDM(fd) : !can ? (due.length ? due.length + ' אימונים השבוע' : 'אין אימון השבוע') :
+      due.length ? done.length + ' מתוך ' + due.length + ' בוצעו השבוע' : 'אין אימון השבוע';
+    const planPl = started && pl.legs ? pl : first;
+    const card = k => {
+      const K = LEG_KIND[k], d = started ? legDone(curWi, k) : null, last = legLast(k), show = planned(k) || !started;
+      const late = planned(k) && !d && todayStart().getDay() > K.dow;
+      const chip = !can ? '' : d ? '<span class="ds-chip ds-chip-success text-xs">✅ ' + legDate(d.session_date) + '</span>' : !started ? '' : !planned(k) ? '<span class="ds-chip text-xs">לא השבוע</span>' : '<span class="ds-chip ' + (late ? 'ds-chip-warn' : '') + ' text-xs">⏳ ' + (late ? 'עוד לא בוצע' : 'מתוכנן') + '</span>';
+      return '<div class="ds-subbox p-4 space-y-3">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-base font-extrabold">' + K.title + ', ' + K.min + ' דק׳</h3>' + chip + '</div>' +
+        '<p class="text-xs" style="color: var(--muted);">' + K.when + (k === 'main' && planPl.legs.main && show ? ' · ' + planPl.legs.main : '') + '</p>' +
+        legList(planPl, k) + '<p class="text-xs" style="color: var(--muted);">' + K.tip + '</p>' +
+        (last && can ? '<div class="text-xs space-y-1"><p class="font-extrabold">לפעם הבאה</p>' + K.ids.map(id => '<p>' + LEG_EX[id].name + ': <b>' + legNext(id, last, pl) + '</b></p>').join('') + '</div>' : '') +
+        (can ? '<button type="button" class="ds-btn px-4 py-2 text-sm font-bold" data-act="legsform:' + k + '">✓ סמן שבוצע</button>' : '') + '</div>';
+    };
+    const worst = LEGS_LOG.length ? LEGS_LOG.slice().sort((a, b) => b.session_date.localeCompare(a.session_date))[0] : null;
+    const pain = worst && worst.pain >= 4 && dayDiff(todayStart(), new Date(worst.session_date + 'T00:00:00')) <= 7
+      ? '<div class="ds-subbox p-3 text-sm" style="background: var(--warn-soft); color: var(--warn-fg);">דיווחת על כאב ' + worst.pain + ' מתוך 10. ' + (worst.pain >= 6 ? 'לעצור את תרגילי הרגליים ולפנות לפיזיותרפיסט או לרופא, במיוחד אם הכאב חד או בנקודה אחת.' : 'להוריד עומס. אם זה לא משתפר תוך 3 עד 5 ימים, לפנות לפיזיותרפיסט.') + '</div>' : '';
+    const hist = !can ? '' : '<div class="space-y-2"><h3 class="text-base font-extrabold">היסטוריה</h3>' + (LEGS_LOG.length
+      ? LEGS_LOG.slice(0, 20).map(x => { const w = (x.exercises || []).filter(e => e.kg && e.sets && LEG_EX[e.id]).map(e => LEG_EX[e.id].name.split(',')[0] + ' ' + e.kg + ' ק״ג').join(' · ');
+          return '<button type="button" class="ds-subbox detail-row-btn" data-act="legslog:' + x.id + '" style="width:100%;"><span><span class="font-bold text-sm">' + legDate(x.session_date) + ' · ' + LEG_KIND[x.kind].title + '</span>' +
+            '<span class="block text-xs mt-0.5" style="color: var(--muted);">' + (x.completion === 'full' ? 'מלא' : 'חלקי') + ' · מאמץ ' + LEG_EFFORT[x.effort] + ' · כאב ' + x.pain + (w ? '<br>' + w : '') + '</span></span><span class="shrink-0">‹</span></button>'; }).join('')
+      : '<p class="text-sm" style="color: var(--muted);">עוד אין רישומים. אחרי האימון הראשון לוחצים „סמן שבוצע”.</p>') + '</div>';
+    return { line: line, lv: !can || !started || !due.length ? '' : done.length >= due.length ? 'g' : 'o',
+      body: pain + '<p class="text-sm">אימון עצמאי, בלי חדר כושר. צריך מדרגה, כיסא יציב ומשקל אחד (משקולת או תיק גב). לחיצה על תרגיל פותחת הסבר מלא.</p>' + kinds.map(card).join('') + hist };
+  }
+
   function legsFor(pl, kind) {
-    if (!pl || !pl.legs) return null;
-    if (kind === 'quality' && pl.legs.main) return { title: 'חיזוק רגליים, 30 דק׳', sub: pl.legs.main, list: LEGS_MAIN,
-      tip: 'אותו יום, אחרי הריצה (עדיף כמה שעות אחריה). עוצרים כשנשארות 2 עד 3 חזרות ברזרבה. לא בחמישי, לפני הריצה הארוכה.' };
-    if (kind === 'easy' && pl.legs.short) return { title: 'חיזוק רגליים קצר, 12 דק׳', sub: 'בלי משקל', list: LEGS_SHORT,
-      tip: 'מיד אחרי הריצה הקלה. לא עד כשל.' };
-    return null;
+    const k = kind === 'quality' ? 'main' : kind === 'easy' ? 'short' : null;
+    if (!k || !pl || !pl.legs || !pl.legs[k]) return null;
+    return { title: 'חיזוק רגליים: ' + LEG_KIND[k].title + ', ' + LEG_KIND[k].min + ' דק׳', sub: k === 'main' ? pl.legs.main : 'בלי משקל', html: legList(pl, k), tip: LEG_KIND[k].tip };
   }
   function legsText(pl) {
     if (!pl || !pl.legs) return '';
@@ -2636,7 +2862,10 @@
       });
       const cfLeft = Math.max(0, pl.cf - completions.cf);
       if (cfLeft) m.push(li('🏋️', 'קרוספיט: ' + completions.cf + ' מתוך ' + ltr(cfTarget(pl)) + ' בוצעו.'));
-      if (pl.legs && !(completions.quality && completions.easy)) m.push(li('🦵', 'חיזוק רגליים: ' + legsText(pl)));
+      if (pl.legs && legCanLog()) {
+        const lk = ['main', 'short'].filter(k => pl.legs[k] && !legDone(curWi, k));
+        if (lk.length) m.push(li('🦵', 'חיזוק רגליים: ' + lk.map(k => LEG_KIND[k].title + ' (' + LEG_KIND[k].when + ')').join(' · ')));
+      }
       if (pl.opt) m.push(li('➕', 'רשות: ריצה רביעית קלה של 20–25 דק׳ בשבת, רק אם דופק המנוחה עד 56 ואין כאב.'));
       if (!left.length && !cfLeft) m.push(li('🎉', 'כל אימוני השבוע בוצעו. שאר הימים: מנוחה או ריצה קלה קצרה בלבד.'));
       if (left.length && left[0].k === 'quality') m.push(li('💡', 'לפני ' + kName('quality') + ': חימום מלא של 15 דקות, שתייה של 500 מ״ל לפחות.'));
@@ -3807,6 +4036,9 @@
     else if (p[0] === 'race') showRaceDetail();
     else if (p[0] === 'qrun') selectQualityRun(+p[1]);
     else if (p[0] === 'kpi') showKpiDetail(p[1], p[2]);
+    else if (p[0] === 'ex') showExercise(p[1]);
+    else if (p[0] === 'legsform') showLegsForm(p[1]);
+    else if (p[0] === 'legslog') showLegsSession(p[1]);
   }
   document.addEventListener('click', e => {
     const el = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -3985,7 +4217,7 @@
         (nextLegs ?
           '<div class="ds-subbox p-4 space-y-2 text-sm">' +
             '<p class="font-extrabold">🦵 ' + nextLegs.title + ' <span class="font-medium" style="color: var(--muted);">· ' + nextLegs.sub + '</span></p>' +
-            '<ul class="space-y-1 pr-4" style="list-style: disc;">' + nextLegs.list.map(x => '<li>' + x + '</li>').join('') + '</ul>' +
+            nextLegs.html +
             '<p class="text-xs" style="color: var(--muted);">' + nextLegs.tip + '</p>' +
           '</div>' : '') +
         (afterTxt ? '<p class="text-sm font-medium" style="color: var(--muted);">ואחריו: ' + afterTxt + '</p>' : '') +
@@ -4060,6 +4292,7 @@
       '</tr>';
     }).join('');
 
+    const legsSec = buildLegsSection(curWi);
     const ins = buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows));
     const dot = lv => lv ? '<i class="dot dot-' + lv + '" aria-hidden="true"></i>' : '';
     const sec = (id, icon, title, line, lv, body) =>
@@ -4246,6 +4479,8 @@
 
       sec('next', '⏭️', 'האימון הבא' + (next ? ': ' + nextTitle : ''), next ? nextWhen + (nextTest || nextRace ? '' : ' · ' + next.desc) : 'אין אימון ממתין', '',
         nextCard || '<p class="text-sm">אין אימון ממתין.</p>') +
+
+      sec('legs', '🦵', 'חיזוק רגליים', legsSec.line, legsSec.lv, legsSec.body) +
 
       kpis +
 
@@ -4794,6 +5029,7 @@
       LAST_ROWS = rows;
       LAPS = IS_DEMO ? [] : await fetchLaps();
       TESTS = IS_DEMO ? [] : await fetchTests();
+      LEGS_LOG = IS_DEMO ? [] : await fetchLegs();
       // ניתוח איכות רק לימים שיש בהם ריצה שסווגה running_quality (הקפות של ריצה קלה/ארוכה לא נכנסות)
       const qualityDays = new Set(rows.filter(r => r.type === 'running_quality').map(r => ilDateKey(r.ts)));
       QRUNS = buildQualityRuns(LAPS.filter(l => qualityDays.has(ilDateKey(l.workout_ts)))); Q_SEL = QRUNS.length - 1;
