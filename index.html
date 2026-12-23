@@ -412,9 +412,9 @@
       --surface-2: #e6ebf2;
       --surface-hero: #e6ebf2;
       --hero-text: #1e293b;
-      --hero-muted: #64748b;
+      --hero-muted: #56657a;
       --ink: #2c3e50;
-      --muted: #64748b;
+      --muted: #56657a;
       --border-color: transparent;
       --border-w: 0px;
       --radius-card: 22px;
@@ -1082,6 +1082,24 @@
     .acc-body > * + * { margin-top: 16px; }
     .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-inline-end: 6px; }
     .dot-g { background: var(--success); } .dot-o { background: var(--warn); } .dot-r { background: var(--danger); }
+    /* קריאות ומגע (23.12.2026) */
+    #chat-fab { display: none !important; }
+    #app-switcher [hidden] { display: none !important; }
+    #app-switcher .ds-btn, #main-content .ds-btn, .modal-box .ds-btn { min-height: 44px; }
+    #main-content button.ds-chip, .modal-box button.ds-chip, #main-content .ds-chip[data-act] { min-height: 44px; }
+    #main-content .text-xs, .modal-box .text-xs, #app-switcher .text-xs { font-size: 0.875rem; line-height: 1.3rem; }
+    #main-content .text-\[11px\] { font-size: 0.8125rem; }
+    .acc summary small { font-size: 0.875rem; }
+    #week-banner { cursor: pointer; min-height: 44px; }
+    @media (max-width: 639px) {
+      .next-flow { gap: 0.4rem !important; }
+      .next-flow > .flow-arrow { display: none; }
+      .next-flow > div { display: flex; flex-wrap: wrap; flex: none !important; align-items: center; justify-content: space-between; column-gap: 0.75rem; padding: 0.5rem 0.75rem !important; }
+      .next-flow > div > * { margin: 0 !important; }
+    }
+    #app-title { min-height: 44px; line-height: 44px; cursor: pointer; }
+    .more > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--accent); }
+    .more > summary::-webkit-details-marker { display: none; }
   </style>
 </head>
 <body>
@@ -1132,11 +1150,19 @@
   <nav class="switcher-bar px-3 sm:px-6 py-2" id="app-switcher" style="display:none" aria-label="סרגל בקרה ראשי">
     <div class="max-w-7xl mx-auto space-y-1.5">
       <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1 min-w-0">
-          <button id="open-theme-modal-btn" class="ds-btn px-3 py-1.5 text-xs shrink-0">
-            🎨 <span class="hidden sm:inline">בחר ערכה (תחושה)</span><span class="sm:hidden">ערכה</span>
-          </button>
-          <div class="flex items-center gap-1.5 shrink-0" id="style-pills-container">
+        <span id="app-title" data-act="race" tabindex="0" role="button" class="font-black text-base flex-1 min-w-0 truncate">מעקב חצי מרתון</span>
+        <button id="top-coach-btn" type="button" class="ds-btn ds-btn-secondary px-4 text-sm shrink-0" style="display:none">💬 מאמן</button>
+        <button id="top-menu-btn" type="button" class="ds-btn ds-btn-secondary px-4 text-lg shrink-0" aria-label="תפריט" aria-expanded="false" aria-controls="top-menu">⋯</button>
+      </div>
+      <div id="top-menu" class="flex flex-wrap gap-2 py-1" hidden>
+        <button id="open-theme-modal-btn" class="ds-btn ds-btn-secondary px-4 text-sm">🎨 ערכת עיצוב</button>
+        <button id="open-goal-modal-btn" class="ds-btn ds-btn-secondary px-4 text-sm">🎯 הגדרת יעד</button>
+        <button id="online-btn" class="ds-btn ds-btn-secondary px-4 text-sm" style="display:none" aria-label="מי מחובר כרגע">
+          🟢 מחוברים <span id="online-count" class="font-mono-num font-bold">0</span>
+        </button>
+        <button id="signout-btn" class="ds-btn ds-btn-secondary px-4 text-sm" style="display:none">יציאה</button>
+      </div>
+          <div id="style-pills-container" hidden>
             <button class="style-pill" data-style-id="bento">Bento</button>
             <button class="style-pill" data-style-id="glass">Glass</button>
             <button class="style-pill" data-style-id="swiss">Swiss</button>
@@ -1147,26 +1173,9 @@
             <button class="style-pill" data-style-id="clay">Clay</button>
             <button class="style-pill" data-style-id="neubrutalist">Neubrutalist</button>
           </div>
-        </div>
-
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button id="goto-next-btn" type="button" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs" aria-label="מעבר לאימון הבא">⏭️ <span class="hidden sm:inline">האימון הבא</span><span class="sm:hidden">הבא</span></button>
-          <button id="open-goal-modal-btn" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs">
-            🎯 <span class="hidden sm:inline">הגדרת יעד</span><span class="sm:hidden">יעד</span>
-          </button>
-          <button id="online-btn" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs" style="display:none" aria-label="מי מחובר כרגע">
-            🟢 <span class="hidden sm:inline">מחוברים</span> <span id="online-count" class="font-mono-num font-bold">0</span>
-          </button>
-          <button id="signout-btn" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs" style="display:none">יציאה</button>
-        </div>
-      </div>
-
-      <div class="hidden sm:flex items-center justify-between gap-2 text-xs" style="color: var(--muted);">
-        <p id="style-vibe-bar" class="font-medium truncate"></p>
-        <span id="active-goal-pill-bar" class="font-bold text-[11px] shrink-0"></span>
-      </div>
-
-      <p id="sync-status-bar" class="text-[11px] sm:text-xs font-medium" style="color: var(--muted); display:none;"></p>
+      <p id="style-vibe-bar" hidden></p>
+      <span id="active-goal-pill-bar" hidden></span>
+      <p id="sync-status-bar" class="text-xs font-medium" style="color: var(--muted); display:none;"></p>
     </div>
   </nav>
 
@@ -1361,7 +1370,7 @@
   </main>
 
   <footer class="text-center py-4 text-xs" id="app-footer" style="display:none; color: var(--muted);">
-    מעקב אימוני ריצה · 9 ערכות עיצוב · חישוב יעד דו-כיווני · Pure Inline SVG · Supabase
+    מעקב אימוני ריצה
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1784,13 +1793,12 @@
   });
 
   document.getElementById('open-goal-modal-btn').addEventListener('click', openGoalModal);
-  document.getElementById('goto-next-btn').addEventListener('click', () => {
-    const el = document.getElementById('sec-next');
-    if (!el) return;
-    el.open = true;
-    const bar = document.getElementById('app-switcher');
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - (bar ? bar.offsetHeight : 0) - 8, behavior: 'smooth' });
-  });
+  (function () {
+    const btn = document.getElementById('top-menu-btn'), menu = document.getElementById('top-menu');
+    const set = open => { menu.hidden = !open; btn.setAttribute('aria-expanded', open); };
+    btn.addEventListener('click', e => { e.stopPropagation(); set(menu.hidden); });
+    document.addEventListener('click', e => { if (!menu.hidden && (!menu.contains(e.target) || e.target.closest('button'))) set(false); });
+  })();
   document.getElementById('close-goal-modal-btn').addEventListener('click', closeGoalModal);
   document.getElementById('cancel-goal-btn').addEventListener('click', closeGoalModal);
   goalModal.addEventListener('click', e => { if (e.target === goalModal) closeGoalModal(); });
@@ -2109,6 +2117,36 @@
     return due;
   }
 
+  /* סיכוי להגיע ליעד (אושר 23.12.2026): זמן צפוי ביום המירוץ = VDot מהמבחן האחרון + שיפור צפוי
+     (שבועות מהמבחן עד המירוץ × 1/6 × עמידה בנפח). הסיכוי = התפלגות נורמלית סביב הזמן הצפוי. */
+  const VDOT_GAIN_PER_WEEK = 1 / 6;
+  const SPREAD_5K = 150 / 6120, SPREAD_10K = 120 / 6120;   // טווח טעות כחלק מזמן היעד (2:30 / 2:00 בחצי ב-1:42)
+  function normalCdf(z) {
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const d = 0.3989423 * Math.exp(-z * z / 2);
+    const q = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    return z > 0 ? 1 - q : q;
+  }
+  function chanceFor(targetSec, fc) {
+    const pct = normalCdf((targetSec - fc.predSec) / fc.spreadSec) * 100;
+    return Math.max(5, Math.min(95, Math.round(pct / 5) * 5));
+  }
+  function forecastRace(goal, tests, adherence) {
+    const last = tests.slice().sort((a, b) => String(a.test_date).localeCompare(String(b.test_date)) || new Date(a.created_at) - new Date(b.created_at))[tests.length - 1];
+    // בלי מבחן שהוזן: 5 ק״מ ב-23:40 מספטמבר
+    const distKm = last ? +last.distance_km : TEST_BASE_DIST_M / 1000;
+    const timeSec = last ? last.time_sec : TEST_BASE_TIME_SEC;
+    const from = new Date((last ? last.test_date : PLAN[0].start) + 'T00:00:00');
+    const weeks = Math.max(0, dayDiff(new Date(goal.raceDate + 'T00:00:00'), from) / 7);
+    const vdotNow = danielsVdot(distKm * 1000, timeSec);
+    const gain = weeks * VDOT_GAIN_PER_WEEK * adherence;
+    const predSec = timeForVdot(goal.distanceKm * 1000, vdotNow + gain);
+    const spreadSec = goal.targetTimeSec * (distKm >= 10 ? SPREAD_10K : SPREAD_5K);
+    const fc = { predSec: predSec, spreadSec: spreadSec, vdotNow: vdotNow, gain: gain, weeks: weeks, hasTest: !!last };
+    fc.chance = chanceFor(goal.targetTimeSec, fc);
+    return fc;
+  }
+
   function calcScore(allRows, byWeek, currentWeekIdx) {
     let totalPlanned = 0, totalActual = 0;
     for (let i = 0; i <= currentWeekIdx; i++) {
@@ -2150,10 +2188,10 @@
         testSource = 'test';
       }
     }
-    const score = 0.4 * volumeAdherence + 0.35 * easyTrend + 0.25 * testScore;
+    const fc = forecastRace(goal, TESTS, volumeAdherence);
 
     return {
-      score: Math.round(score * 100),
+      score: fc.chance, forecast: fc,
       volumeAdherence: Math.round(volumeAdherence * 100),
       easyTrend: Math.round(easyTrend * 100),
       testScore: Math.round(testScore * 100),
@@ -2387,7 +2425,7 @@
     return { title: 'חיזוק רגליים: ' + LEG_KIND[k].title + ', ' + LEG_KIND[k].min + ' דק׳', sub: k === 'main' ? pl.legs.main : 'בלי משקל', html: legList(pl, k), tip: LEG_KIND[k].tip };
   }
   function legsText(pl) {
-    if (!pl || !pl.legs) return '';
+    if (!pl || !pl.legs || IS_VIEWER) return '';
     return [pl.legs.main ? 'אחרי ריצת האיכות: ' + pl.legs.main : '', pl.legs.short ? 'אחרי הריצה הקלה: 12 דק׳' : ''].filter(Boolean).join(' · ');
   }
 
@@ -2745,41 +2783,6 @@
     const next = PLAN[wi + 1];
     const start = new Date(PLAN[wi].start + 'T00:00:00');
     return next ? new Date(new Date(next.start + 'T00:00:00').getTime() - DAY_MS) : new Date(start.getTime() + 6 * DAY_MS);
-  }
-
-  function buildWeekBanner(curWi, curWeekKm) {
-    const pl = PLAN[curWi];
-    if (!pl) return { strip: '', footer: '' };
-    const start = new Date(pl.start + 'T00:00:00'), end = weekEndDate(curWi);
-    const totalDays = dayDiff(end, start) + 1;
-    const dayNo = Math.min(totalDays, Math.max(1, dayDiff(todayStart(), start) + 1));
-    const parts = pl.label.split('–');
-    const tag = parts[1] ? parts[1].trim() : '';
-    const nx = PLAN[curWi + 1];
-    const nextTxt = nx
-      ? 'שבוע ' + nx.week + ' מתחיל ב-' + fmtDM(new Date(nx.start + 'T00:00:00')) +
-        (nx.qual ? ' · איכות: ' + nx.qual : '') + ' · ארוכה: ' + nx.long
-      : 'זה שבוע המירוץ 🏁';
-    const strip =
-      '<div id="week-banner" class="mt-5">' +
-        '<div style="height:1px; background: currentColor; opacity: .22;"></div>' +
-        '<div class="pt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">' +
-          '<div class="flex items-baseline gap-2">' +
-            '<span class="text-sm font-bold opacity-90">שבוע</span>' +
-            '<span class="font-mono-num text-4xl font-bold leading-none">' + curWi + '</span>' +
-            '<span class="text-sm font-bold opacity-90">מתוך ' + (PLAN.length - 1) + '</span>' +
-            (tag ? '<span class="ds-chip ds-chip-accent text-xs mr-1">' + tag + '</span>' : '') +
-          '</div>' +
-          '<p class="text-xs sm:text-sm font-bold">' + fmtDM(start) + ' עד ' + fmtDM(end) + ' · יום ' + dayNo + ' מתוך ' + totalDays +
-            ' · <span class="font-mono-num">' + curWeekKm.toFixed(1) + ' / ' + pl.km + '</span> ק״מ</p>' +
-        '</div>' +
-      '</div>';
-    const footer =
-      '<div class="px-4 pt-4 space-y-2">' +
-        '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + Math.round(dayNo / totalDays * 100) + '%; background: var(--accent);"></div></div>' +
-        '<p class="text-xs font-medium" style="color: var(--muted);">הבא בתור: ' + nextTxt + '</p>' +
-      '</div>';
-    return { strip: strip, footer: footer };
   }
 
   const WEEK_TEMPLATE = { 0: 'cf', 1: 'quality', 2: 'cf', 3: 'easy', 4: 'rest', 5: 'long', 6: 'rest' };
@@ -3200,9 +3203,8 @@
   });
 
   function redrawCharts() {
-    if (!document.getElementById('chart-rhr')) return;
+    if (!document.getElementById('chart-volume')) return;
     const p = getChartPalette();
-    renderRhrChart(CHART_DATA.rhr);
     renderLineAreaChart('chart-vo2', CHART_DATA.vo2, p.c4, 'VO2max', 1);
     renderVolumeBarChart(CHART_DATA.volume);
     renderEasyScatterChart(CHART_DATA.easy);
@@ -3787,7 +3789,7 @@
           '<button type="button" class="ds-subbox detail-row-btn" data-act="row:' + DETAIL_ROWS.indexOf(r) + '">' +
             '<span class="text-sm font-bold">' + typeIcon(r.type) + ' ' + typeLabel(r.type) +
               (comp.extraRows.indexOf(r) >= 0 ? ' <span class="ds-chip text-xs py-0 px-2">➕ מעבר לתוכנית</span>' : '') + '</span>' +
-            '<span class="text-xs font-mono-num" style="color: var(--muted);">' + shortDate(r.ts) +
+            '<span class="text-xs" style="color: var(--muted);">' + shortDate(r.ts) +
               (r.distance_km ? ' · ' + Number(r.distance_km).toFixed(2) + ' ק״מ' : '') + '</span>' +
           '</button>').join('')
       : '<p class="text-sm" style="color: var(--muted);">' + (started ? 'לא נרשמו פעילויות בשבוע הזה.' : 'אין עדיין נתונים לשבוע הזה.') + '</p>';
@@ -3989,13 +3991,20 @@
           statTile('שקול לזמן היעד', fmtTestTime(t100), '5 ק״מ'), statTile('ציון המבחן', s.testScore + '%', '')]);
         why = 'הצבע לפי ציון המבחן האחרון (' + s.lastTest.distance_km + ' ק״מ): 0% הוא 23:40 מספטמבר, 100% הוא קצב היעד. ' +
           'ירוק מ-70% (5 ק״מ ב-' + fmtTestTime(at(0.7)) + ' בערך), כתום מ-40% (' + fmtTestTime(at(0.4)) + '), אדום מתחת לזה.';
-      } else why = 'עדיין לא הוזנה תוצאת מבחן. מזינים ב„פירוט הנוסחה” בראש הדף.';
+      } else why = 'עדיין לא הוזנה תוצאת מבחן. מזינים ב„איך זה מחושב, והזנת מבחן” בראש הדף.';
       body = goalTiles + kpiWhy(c.testLv, why) +
         (five.length > 1 ? kpiChartBox('kpi-chart', 'תוצאות 5 ק״מ (בדקות)', 'נמוך יותר = מהר יותר.' + (t100 ? ' קו מקווקו: הזמן ששקול ליעד.' : '')) : '') +
         (tests.length ? '<p class="text-xs font-bold pt-1" style="color: var(--muted);">כל המבחנים שהוזנו</p>' +
           kpiList(tests.slice().reverse().map(t => ({ label: t.distance_km + ' ק״מ · ' + fmtDM(day(t)), value: fmtTestTime(t.time_sec) }))) : '');
       if (five.length > 1) draw = () => renderTimeChart('kpi-chart', five.map(t => ({ date: day(t), val: t.time_sec / 60, tip: fmtTestTime(t.time_sec) })),
         { decimals: 1, minPad: 0.3, ref: t100 ? t100 / 60 : null });
+    } else if (kind === 'easy') {
+      title = 'ריצות קלות';
+      const last = rows.filter(r => r.type === 'running_easy' && r.pace_avg).sort((a, b) => new Date(b.ts) - new Date(a.ts)).slice(0, 5);
+      body = kpiWhy('', 'מוצגות למידע. הן לא חלק מחישוב הסיכוי.') +
+        kpiChartBox('kpi-chart', 'קצב באותו דופק (135–150)', 'ריצות של 4 ק״מ ומעלה, 6 חודשים אחרונים.') +
+        kpiList(last.map(r => ({ label: shortDate(r.ts) + ' · דופק ' + (r.avg_hr || '—'), value: r.pace_avg, act: 'row:' + rows.indexOf(r) })));
+      draw = () => renderEasyScatterChart(CHART_DATA.easy, 'kpi-chart');
     } else if (kind === 'q') {
       const q = c.qLast;
       if (!q) { if (c.qualityAct) handleAct(c.qualityAct); return; }
@@ -4099,25 +4108,10 @@
     const qualityAct = qualityRuns.length ? rowAct(qualityRuns[0]) : null;
 
     // Forecast
-    let forecastChip, forecastText, forecastColor;
-    if (s.score >= 70) {
-      forecastChip = '<span class="ds-chip ds-chip-success text-xs">🎯 ' + targetTimeStr + ' בהישג יד</span>';
-      forecastText = targetTimeStr; forecastColor = 'var(--success)';
-    } else if (s.score >= 50) {
-      const est = Math.round(goal.targetTimeSec * 1.07);
-      forecastChip = '<span class="ds-chip ds-chip-warn text-xs">⚠️ תחזית ~' + formatTotalTime(est) + '</span>';
-      forecastText = '~' + formatTotalTime(est); forecastColor = 'var(--warn)';
-    } else {
-      forecastChip = '<span class="ds-chip ds-chip-danger text-xs">❌ היעד בסכנה</span>';
-      forecastText = 'בסכנה'; forecastColor = 'var(--danger)';
-    }
+    const chanceColor = s.score >= 65 ? 'var(--success-fg)' : s.score >= 35 ? 'var(--warn-fg)' : 'var(--danger-fg)';
 
     const daysLabel = daysLeft > 0 ? 'נותרו ' + daysLeft + ' ימים'
       : daysLeft === 0 ? 'יום המירוץ היום! 🏁' : 'עברו ' + Math.abs(daysLeft) + ' ימים';
-
-    const statusChip = isDemo
-      ? '<span class="ds-chip ds-chip-warn">⚡ מצב הדגמה</span>'
-      : '<span class="ds-chip ds-chip-success">🟢 מחובר ל-Supabase</span>';
 
     const demoBanner = isDemo ? (
       '<div class="ds-subbox px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">' +
@@ -4139,20 +4133,11 @@
         '</div>' +
       '</div>';
 
-    // ── week status chips
-    const weekChips = [
-      { kind: 'quality', done: completions.quality, label: 'ריצת איכות' },
-      { kind: 'easy', done: completions.easy, label: 'ריצה קלה' },
-      { kind: 'long', done: completions.long, label: 'ריצה ארוכה' },
-      { kind: 'cf', done: completions.cf >= (curPlan ? curPlan.cf : 3), label: 'קרוספיט ' + completions.cf + ' מתוך ' + ltr(cfTarget(curPlan)) }
-    ].map(w => '<span class="ds-chip ' + (w.done ? 'ds-chip-success' : '') + '"' + actAttr('kind:' + curWi + ':' + w.kind) + '>' + (w.done ? '✅' : '⏳') + ' ' + w.label + '</span>').join('');
-
     // ── next workout
     const next = getNextWorkout(curWi, completions);
     const nextPlan = next ? PLAN[next.week] : null;
     const GW = next ? garminWorkoutFor(next) : null;
     GARMIN_PENDING = GW;
-    const weekBlock = buildWeekBanner(curWi, curWeekKm);
     const nextTest = next && /מבחן/.test(next.desc);
     const nextRace = next && /המירוץ/.test(next.desc);
     const nextTitle = next ? (nextTest || nextRace ? next.desc : next.type) : '';
@@ -4176,53 +4161,61 @@
       const d2 = new Date(new Date(nw.start + 'T00:00:00').getTime() + DAY_MS);
       return (nw.qd && nw.qd.test ? '' : 'ריצת איכות · ') + nw.qual + ' · יום ' + HE_DAYS[d2.getDay()] + ' ' + fmtDM(d2);
     })();
-    const nextCard = next ? (
-      '<div class="space-y-4">' +
-        '<div class="flex flex-wrap gap-2">' +
-          '<span class="ds-chip text-xs"' + actAttr('kind:' + next.week + ':' + next.kind) + '>📋 מתוכנן ובוצע</span>' +
-          '<span class="ds-chip text-xs link-date"' + actAttr('week:' + next.week) + '>שבוע ' + next.week + ' המלא</span>' +
-        '</div>' +
+    const ins = buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows));
+    // חיזוק רגליים: של האימון הבא, ושל היום / באיחור אם עוד לא סומן
+    const legKinds = IS_VIEWER || !curPlan || !curPlan.legs ? [] : ['main', 'short'].filter(k => curPlan.legs[k] &&
+      ((next && next.week === curWi && next.kind === (k === 'main' ? 'quality' : 'easy')) || (todayStart().getDay() >= LEG_KIND[k].dow && !legDone(curWi, k))));
+    const legRows = legKinds.map(k => {
+      const done = legDone(curWi, k);
+      return '<div class="ds-subbox p-3 flex items-center justify-between gap-3">' +
+        '<div><p class="text-sm font-extrabold">🦵 ' + LEG_KIND[k].title + ', ' + LEG_KIND[k].min + ' דק׳</p>' +
+        '<p class="text-xs" style="color: var(--muted);">' + LEG_KIND[k].when + '</p></div>' +
+        (done ? '<span class="ds-chip ds-chip-success text-xs">✅ בוצע</span>'
+          : legCanLog() ? '<button type="button" class="ds-btn ds-btn-secondary px-4 text-sm shrink-0" data-act="legsform:' + k + '">סמן בוצע</button>' : '') +
+        '</div>';
+    }).join('');
+    const nextBody =
+      (next ?
         (nextNote ? '<div class="ds-subbox p-3 text-sm font-medium flex items-start gap-2"><span>📌</span><span>' + nextNote + '</span></div>' : '') +
-        '<div>' +
-          '<p class="text-xs font-bold uppercase mb-2.5" style="color: var(--muted);">מבנה האימון</p>' +
-          (next.type === 'ריצה ארוכה' && !nextTest && !nextRace && /(\d+) ק[״"]מ/.test(next.desc) ?
-            '<p class="text-sm font-bold mb-2.5">סה״כ ' + next.desc.match(/(\d+) ק[״"]מ/)[1] + ' ק״מ, כולל חימום ושחרור</p>' : '') +
-          '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">' +
-            buildWorkoutFlow(next.desc, next.type) +
-          '</div>' +
-        '</div>' +
-        (next.type === 'ריצת איכות' ?
-          '<div class="ds-subbox p-3 text-xs sm:text-sm font-medium flex items-start gap-2" style="background: var(--warn-soft); color: var(--warn-fg);">' +
-            '<span>💡</span><span>חימום מלא של 15 דקות לפני האינטרוולים, ושתייה של 500 מ״ל לפחות.</span>' +
-          '</div>' : '') +
+        (next.type === 'ריצה ארוכה' && !nextTest && !nextRace && /(\d+) ק[״"]מ/.test(next.desc) ?
+          '<p class="text-sm font-bold">סה״כ ' + next.desc.match(/(\d+) ק[״"]מ/)[1] + ' ק״מ, כולל חימום ושחרור</p>' : '') +
+        '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 next-flow">' + buildWorkoutFlow(next.desc, next.type) + '</div>' +
         (canUseGarmin() && GW ?
           '<div class="space-y-2">' +
-            '<button type="button" id="garmin-open-btn" class="ds-btn px-3 py-1.5 text-xs" aria-expanded="false" aria-controls="garmin-preview">⌚ שלח לשעון</button>' +
-            '<div id="garmin-preview" class="ds-subbox p-3 space-y-2 text-xs sm:text-sm" style="display:none;">' +
+            '<button type="button" id="garmin-open-btn" class="ds-btn w-full px-4 text-base" aria-expanded="false" aria-controls="garmin-preview">⌚ שלח לשעון</button>' +
+            '<div id="garmin-preview" class="ds-subbox p-3 space-y-2 text-sm" style="display:none;">' +
               '<p class="font-bold">כך האימון ייבנה בגרמין:</p>' +
               '<div class="flex flex-wrap items-center gap-2">' +
                 '<label for="garmin-name">שם בשעון:</label>' +
-                '<input id="garmin-name" type="text" class="ds-input px-2 py-1 text-xs" style="direction:ltr; width:14rem; max-width:100%;" maxlength="40" value="' + GW.name.replace(/"/g, '&quot;') + '">' +
+                '<input id="garmin-name" type="text" class="ds-input px-2 py-1 text-sm" style="direction:ltr; width:14rem; max-width:100%;" maxlength="40" value="' + GW.name.replace(/"/g, '&quot;') + '">' +
               '</div>' +
               '<ul class="space-y-0.5">' + GW.steps.map(gStepHtml).join('') + '</ul>' +
               '<div class="flex flex-wrap items-center gap-2 pt-1">' +
                 '<label for="garmin-date">תאריך:</label>' +
-                '<input id="garmin-date" type="date" class="ds-input px-2 py-1 text-xs font-mono-num" value="' + garminDefaultDate(next).toLocaleDateString('en-CA') + '" min="' + todayStart().toLocaleDateString('en-CA') + '">' +
-                '<button type="button" id="garmin-send-btn" class="ds-btn px-3 py-1 text-xs">אשר ושלח</button>' +
-                '<button type="button" id="garmin-cancel-btn" class="ds-btn px-3 py-1 text-xs">ביטול</button>' +
+                '<input id="garmin-date" type="date" class="ds-input px-2 py-1 text-sm font-mono-num" style="width:auto;" value="' + garminDefaultDate(next).toLocaleDateString('en-CA') + '" min="' + todayStart().toLocaleDateString('en-CA') + '">' +
+                '<button type="button" id="garmin-send-btn" class="ds-btn px-4 text-sm">אשר ושלח</button>' +
+                '<button type="button" id="garmin-cancel-btn" class="ds-btn ds-btn-secondary px-4 text-sm">ביטול</button>' +
               '</div>' +
             '</div>' +
-            '<div id="garmin-msg" class="text-xs" style="color: var(--muted);"></div>' +
-          '</div>' : '') +
-        (nextLegs ?
-          '<div class="ds-subbox p-4 space-y-2 text-sm">' +
-            '<p class="font-extrabold">🦵 ' + nextLegs.title + ' <span class="font-medium" style="color: var(--muted);">· ' + nextLegs.sub + '</span></p>' +
-            nextLegs.html +
-            '<p class="text-xs" style="color: var(--muted);">' + nextLegs.tip + '</p>' +
-          '</div>' : '') +
-        (afterTxt ? '<p class="text-sm font-medium" style="color: var(--muted);">ואחריו: ' + afterTxt + '</p>' : '') +
-      '</div>'
-    ) : '';
+            '<div id="garmin-msg" class="text-sm" style="color: var(--muted);"></div>' +
+          '</div>' : '')
+        : '<p class="text-sm">אין אימון ממתין.</p>') +
+      legRows +
+      '<details class="more" id="next-more" data-sec="next-more"' + (OPEN_SECS.has('next-more') ? ' open' : '') + '>' +
+        '<summary>עוד פרטים</summary>' +
+        '<div class="space-y-3 pt-2">' +
+          (next && next.type === 'ריצת איכות' ?
+            '<div class="ds-subbox p-3 text-sm font-medium flex items-start gap-2" style="background: var(--warn-soft); color: var(--warn-fg);"><span>💡</span><span>חימום מלא של 15 דקות לפני האינטרוולים, ושתייה של 500 מ״ל לפחות.</span></div>' : '') +
+          (nextLegs && !IS_VIEWER ?
+            '<div class="ds-subbox p-4 space-y-2 text-sm"><p class="font-extrabold">🦵 ' + nextLegs.title + ' <span class="font-medium" style="color: var(--muted);">· ' + nextLegs.sub + '</span></p>' +
+              nextLegs.html + '<p class="text-xs" style="color: var(--muted);">' + nextLegs.tip + '</p></div>' : '') +
+          (afterTxt ? '<p class="text-sm font-medium" style="color: var(--muted);">ואחריו: ' + afterTxt + '</p>' : '') +
+          (next ? '<div class="flex flex-wrap gap-2">' +
+            '<button type="button" class="ds-chip text-xs"' + actAttr('kind:' + next.week + ':' + next.kind) + '>📋 מתוכנן ובוצע</button>' +
+            '<button type="button" class="ds-chip text-xs"' + actAttr('week:' + next.week) + '>שבוע ' + next.week + ' המלא</button></div>' : '') +
+          ins.today + ins.left +
+        '</div>' +
+      '</details>';
 
     // ── chart data
     CHART_DATA.rhr = rhrDailyPoints(rows);
@@ -4293,7 +4286,6 @@
     }).join('');
 
     const legsSec = buildLegsSection(curWi);
-    const ins = buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows));
     const dot = lv => lv ? '<i class="dot dot-' + lv + '" aria-hidden="true"></i>' : '';
     const sec = (id, icon, title, line, lv, body) =>
       '<details class="ds-card acc" id="sec-' + id + '" data-sec="' + id + '"' + (OPEN_SECS.has(id) ? ' open' : '') + '>' +
@@ -4320,50 +4312,38 @@
     KPI_CTX = { rows, s, curWi, curWeekKm, dueKm, weekLv, rhrSt, rhrLv, qLast, qualityAct,
       qLv: qLast ? verdictLv(qLast.verdict) : '', testLv: !test5 ? '' : s.testScore >= 70 ? 'g' : s.testScore >= 40 ? 'o' : 'r' };
     const kpi = (label, value, lv, act) =>
-      '<div class="ds-card ds-card-hover p-4"' + actAttr(act) + '>' +
+      '<div class="ds-card ds-card-hover p-3 text-center"' + actAttr(act) + '>' +
         '<span class="text-xs font-bold" style="color: var(--muted);">' + dot(lv) + label + '</span>' +
-        '<div class="mt-2"><span class="font-mono-num text-2xl sm:text-3xl font-bold">' + value + '</span></div>' +
+        '<div class="mt-2"><span class="font-mono-num text-xl sm:text-3xl font-bold">' + value + '</span></div>' +
       '</div>';
+    const easyLast = rows.filter(r => r.type === 'running_easy' && r.pace_avg).sort((a, b) => new Date(b.ts) - new Date(a.ts))[0];
     const kpis =
-      '<section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4" aria-label="מדדים חשובים">' +
+      '<section class="grid grid-cols-3 lg:grid-cols-6 gap-3" aria-label="מדדים חשובים">' +
         kpi('דופק מנוחה אחרון', rhr != null ? rhr : '—', rhr == null ? '' : rhr >= 61 ? 'r' : rhr >= 56 ? 'o' : 'g', 'kpi:rhr') +
         kpi('ממוצע דופק 7 ימים', rhrSt ? rhrSt.avg7 : '—', rhrLv, 'kpi:avg') +
         kpi('VO2max', vo2 != null ? vo2 : '—', '', 'kpi:vo2') +
-        kpi('ק״מ השבוע', ltr(curWeekKm.toFixed(1) + ' / ' + (curPlan ? curPlan.km : '?')), weekLv, 'kpi:week') +
         kpi('מבחן 5 ק״מ', test5 ? fmtTestTime(test5.time_sec) : '—', !test5 ? '' : s.testScore >= 70 ? 'g' : s.testScore >= 40 ? 'o' : 'r', 'kpi:test') +
         kpi('קצב איכות אחרון', qLast && qLast.avgPace != null ? formatPace(qLast.avgPace) : curPaceStr, qLast ? verdictLv(qLast.verdict) : '', 'kpi:q') +
+        kpi('ריצה קלה אחרונה', easyLast ? easyLast.pace_avg : '—', '', 'kpi:easy') +
       '</section>';
 
     // ── הריצה האחרונה
     const lastRun = rows.filter(r => r.type !== 'crossfit').sort((a, b) => new Date(b.ts) - new Date(a.ts))[0] || null;
     const qMatch = lastRun && lastRun.type === 'running_quality' && qLast && ilDateKey(lastRun.ts) === ilDateKey(qLast.date) ? qLast : null;
-    const lastLine = !lastRun ? 'אין עדיין ריצות' :
-      shortDate(lastRun.ts) + ' · ' + typeLabel(lastRun.type) +
-      (qMatch && qMatch.avgPace != null && qMatch.target != null
-        ? ' · ' + ltr(formatPace(qMatch.avgPace)) + ' מול ' + ltr(formatPace(qMatch.target)) + ' · ' + qMatch.verdict.label
-        : (lastRun.distance_km ? ' · ' + lastRun.distance_km.toFixed(1) + ' ק״מ' : '') + (lastRun.pace_avg ? ' · ' + ltr(lastRun.pace_avg) : ''));
-    const lastBody =
-      (lastRun ?
-        '<div class="ds-subbox p-4 space-y-2"' + actAttr(rowAct(lastRun)) + '>' +
-          '<div class="flex items-center justify-between gap-2">' +
-            '<span class="text-base sm:text-lg font-extrabold">' + typeIcon(lastRun.type) + ' ' + typeLabel(lastRun.type) + '</span>' +
-            '<span class="ds-chip font-mono-num text-xs link-date">' + shortDate(lastRun.ts) + '</span>' +
-          '</div>' +
-          '<div class="flex flex-wrap items-baseline gap-4 pt-1">' +
-            (lastRun.distance_km ? '<div><span class="font-mono-num text-3xl font-bold" style="color: var(--accent);">' + lastRun.distance_km.toFixed(2) + '</span><span class="text-sm font-bold mr-1">ק״מ</span></div>' : '') +
-            (lastRun.pace_avg ? '<div class="text-sm font-bold">קצב <span class="font-mono-num text-base">' + lastRun.pace_avg + '</span> / ק״מ</div>' : '') +
-            (lastRun.avg_hr ? '<div class="text-sm font-bold">דופק <span class="font-mono-num text-base">' + lastRun.avg_hr + '</span></div>' : '') +
-          '</div>' +
-          '<p class="text-xs pt-1" style="color: var(--muted);">' + formatDate(lastRun.ts) + '</p>' +
-        '</div>'
-        : '<div class="ds-subbox p-4 text-sm" style="color: var(--muted);">אין עדיין ריצות.</div>') +
-      (qMatch && qMatch.sets.length ?
-        '<div class="ds-table-wrap"><table class="ds-table" style="min-width:0"><thead><tr><th>מרווח</th><th>קצב</th><th>מול היעד (שנ׳)</th><th>דופק</th></tr></thead><tbody>' +
-          qMatch.sets.map(x => '<tr><td class="font-mono-num">' + x.n + '</td><td class="font-mono-num font-bold">' + formatPace(x.pace) + '</td>' +
-            '<td>' + (x.dev != null ? qNum((x.dev > 0 ? '+' : '') + Math.round(x.dev)) + ' ' + qStatusChip(x.status) : '—') + '</td>' +
-            '<td class="font-mono-num">' + (x.hrAvg != null ? Math.round(x.hrAvg) : '—') + '</td></tr>').join('') +
-        '</tbody></table></div>' : '') +
-      '<div class="space-y-2"><p class="text-xs font-bold" style="color: var(--muted);">מצב השבוע</p><div class="flex flex-wrap gap-2">' + weekChips + '</div></div>';
+    const lastCard =
+      '<div class="ds-card p-4 space-y-3">' +
+        '<div class="flex items-center justify-between gap-2"><h2 class="text-lg font-black">הריצה האחרונה</h2>' +
+          (lastRun ? '<span class="text-sm" style="color: var(--muted);">' + shortDate(lastRun.ts) + '</span>' : '') + '</div>' +
+        (lastRun ?
+          '<p class="text-sm font-medium">' + typeLabel(lastRun.type) +
+            (lastRun.distance_km ? ' · ' + lastRun.distance_km.toFixed(2) + ' ק״מ' : '') +
+            (lastRun.pace_avg ? ' · קצב ' + ltr(lastRun.pace_avg) : '') +
+            (lastRun.avg_hr ? ' · דופק ' + lastRun.avg_hr : '') + '</p>' +
+          (qMatch && qMatch.avgPace != null && qMatch.target != null ?
+            '<p class="text-sm">במרווחים: ' + ltr(formatPace(qMatch.avgPace)) + ' מול ' + ltr(formatPace(qMatch.target)) + ' · ' + qMatch.verdict.label + '</p>' : '') +
+          '<button type="button" class="ds-btn ds-btn-secondary w-full px-4 text-sm" data-act="' + (qMatch ? 'kpi:full' : rowAct(lastRun)) + '">' + (qMatch ? 'לניתוח המרווחים' : 'לפרטי הריצה') + '</button>'
+          : '<p class="text-sm" style="color: var(--muted);">אין עדיין ריצות.</p>') +
+      '</div>';
 
     const planBody = ins.plan +
       chartCard('נפח שבועי מול תוכנית', '<div class="flex items-center gap-3 text-xs font-bold" style="color: var(--muted);">' +
@@ -4393,67 +4373,48 @@
         '</tr></thead><tbody>' + tableRows + '</tbody></table></div>' +
       '</section>';
 
-    main.innerHTML =
-      demoBanner +
-
-      /* HEADER */
-      '<header class="ds-card overflow-hidden">' +
-        '<div class="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">' +
-          '<div class="space-y-2">' +
-            '<div class="flex flex-wrap items-center gap-3">' +
-              '<h1 class="text-xl sm:text-4xl font-black">מעקב ' + goal.raceName + ' — ' + goal.runnerName +
-                '<span class="terminal-cursor"></span></h1>' +
-              '<span class="ds-chip ds-chip-accent text-xs">VDot ' + VDOT_MIN + ' → ' + VDOT_MAX + '</span>' +
-            '</div>' +
-            '<p class="text-xs sm:text-sm font-medium" style="color: var(--muted);">' +
-              (lastRow ? '<span class="link-date"' + actAttr(rowAct(lastRow)) + '>אימון אחרון: ' + formatTs(lastRow.ts) + '</span>' : 'אין נתונים') +
-              ' · ' + goal.raceName + ' · ' + raceDateIL + ' (' + distDisplay + ' ק״מ)' +
-            '</p>' +
-          '</div>' +
-          '<div class="flex flex-wrap items-center gap-2">' + statusChip +
-            '<span class="ds-chip"' + actAttr('race') + '>🏁 ' + daysLabel + '</span>' +
-          '</div>' +
+    const fc = s.forecast;
+    const step = goal.distanceKm > 15 ? 120 : 60;
+    const timeRows = [-1, 0, 1, 2, 3].map(k => goal.targetTimeSec + k * step).map(t =>
+      '<tr' + (t === goal.targetTimeSec ? ' style="font-weight:900; color: var(--accent);"' : '') + '>' +
+        '<td><span class="font-mono-num">' + formatTotalTime(t) + '</span>' + (t === goal.targetTimeSec ? ' · היעד' : '') + '</td>' +
+        '<td class="font-mono-num">' + formatPace(Math.round(t / goal.distanceKm)) + '</td>' +
+        '<td class="font-mono-num">' + chanceFor(t, fc) + '%</td></tr>').join('');
+    const weekTag = curPlan && curPlan.label.split('–')[1] ? ' · ' + curPlan.label.split('–')[1].trim() : '';
+    const kmPct = curPlan ? Math.min(100, Math.round(curWeekKm / curPlan.km * 100)) : 0;
+    const row = (a, b) => '<div class="flex justify-between gap-2 text-sm"><span>' + a + '</span><span class="font-mono-num font-bold">' + b + '</span></div>';
+    const heroCard =
+      '<header class="ds-card p-4 space-y-3">' +
+        '<div class="flex items-center justify-between gap-3">' +
+          '<div><p class="text-sm font-bold" style="color: var(--muted);">סיכוי להגיע ליעד</p>' +
+            '<p class="font-mono-num text-6xl font-bold leading-none" style="color: ' + chanceColor + ';">' + s.score + '%</p></div>' +
+          '<div class="ds-subbox ds-inset px-4 py-2 text-center">' +
+            '<p class="text-xs" style="color: var(--muted);">זמן צפוי</p>' +
+            '<p class="font-mono-num text-2xl font-bold">' + formatTotalTime(fc.predSec) + '</p>' +
+            '<p class="text-xs" style="color: var(--muted);">יעד <span class="font-mono-num">' + targetTimeStr + '</span></p></div>' +
         '</div>' +
-
-        /* HERO: סיכוי להגיע ליעד + השבוע, בכרטיס אחד */
-        '<div class="ds-hero-top p-5 sm:p-6" style="border-top: var(--border-w) solid var(--border-color);">' +
-          '<div class="flex items-start justify-between gap-2 flex-wrap">' +
-            '<div class="min-w-0">' +
-              '<p class="text-base sm:text-lg font-black">סיכוי להגיע ליעד</p>' +
-              '<p class="text-xs mt-0.5" style="color: var(--hero-muted);">עמידה בנפח · מגמת ריצות קלות · VDot</p>' +
-            '</div>' + forecastChip +
-          '</div>' +
-          '<div class="mt-4 flex items-baseline gap-3">' +
-            '<span class="font-mono-num text-7xl sm:text-8xl font-bold leading-none">' + s.score + '%</span>' +
-            '<span class="text-sm font-bold opacity-90">ליעד <span class="font-mono-num">' + targetTimeStr + '</span> · קצב <span class="font-mono-num">' + targetPaceStr + '</span></span>' +
-          '</div>' +
-          weekBlock.strip +
+        '<div id="week-banner" class="space-y-1.5"' + actAttr('kpi:week') + '>' +
+          '<div class="flex justify-between gap-2 text-sm font-bold"><span>שבוע ' + curWi + ' מתוך ' + (PLAN.length - 1) + weekTag + '</span>' +
+            '<span>' + ltr(curWeekKm.toFixed(1)) + ' מתוך ' + (curPlan ? curPlan.km : '?') + ' ק״מ</span></div>' +
+          '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + kmPct + '%; background: var(--accent);"></div></div>' +
         '</div>' +
-        weekBlock.footer +
-        '<div class="p-4 flex items-center justify-between gap-3">' +
-          '<span class="text-xs font-medium" style="color: var(--muted);">חישוב משוקלל בזמן אמת</span>' +
-          '<button id="toggle-formula-btn" class="ds-btn px-3.5 py-1.5 text-xs">ℹ️ פירוט הנוסחה</button>' +
-        '</div>' +
-        '<div id="formula-panel" class="formula-panel' + (FORMULA_OPEN ? ' open' : '') + ' p-4 space-y-4">' +
-            '<div class="space-y-1.5">' +
-              '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>עמידה בנפח (40%)</span>' +
-                '<span class="font-mono-num">' + s.volumeAdherence + '%</span></div>' +
-              '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + s.volumeAdherence + '%; background: var(--accent);"></div></div>' +
-              '<p class="text-xs" style="color: var(--muted);">' + s.totalActual + ' / ' + s.totalPlanned + ' ק״מ (מתוכנן עד היום)</p>' +
-            '</div>' +
-            '<div class="space-y-1.5">' +
-              '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>מגמת ריצות קלות (35%)</span>' +
-                '<span class="font-mono-num">' + s.easyTrend + '%</span></div>' +
-              '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + s.easyTrend + '%; background: var(--success);"></div></div>' +
-              '<p class="text-xs" style="color: var(--muted);">שיפור קצב באותו דופק ב-8 הריצות הקלות האחרונות</p>' +
-            '</div>' +
-            '<div class="space-y-1.5">' +
-              '<div class="flex justify-between items-center text-xs sm:text-sm font-bold"><span>מבחן VDot (25%) <button type="button" id="vdot-info-btn" class="ds-btn px-1.5 py-0 text-xs" aria-expanded="false" aria-controls="vdot-info" aria-label="מה זה VDot" title="מה זה VDot">ⓘ</button></span>' +
-                '<span class="font-mono-num">' + s.testScore + '%</span></div>' +
-              '<div class="ds-progress-track"><div class="ds-progress-fill" style="width: ' + s.testScore + '%; background: var(--warn);"></div></div>' +
-              '<p class="text-xs" style="color: var(--muted);">' + (s.testSource === 'test'
-                  ? 'מבחן אחרון: ' + s.lastTest.distance_km + ' ק״מ ב-' + fmtTestTime(s.lastTest.time_sec) + ' (' + fmtDM(new Date(s.lastTest.test_date + 'T00:00:00')) + (isTodayDay(new Date(s.lastTest.test_date + 'T00:00:00')) ? ', היום' : '') + ') · VDot ' + s.testVdot + ', יעד ' + s.targetVdot
-                  : 'עדיין לא הוזן מבחן. כרגע לפי VO2max בשעון: ' + s.vo2 + ' (יעד ' + VDOT_MAX + ')') + '</p>' +
+        '<button id="toggle-formula-btn" type="button" class="ds-btn ds-btn-secondary w-full px-4 text-sm">איך זה מחושב, והזנת מבחן</button>' +
+        '<div id="formula-panel" class="formula-panel' + (FORMULA_OPEN ? ' open' : '') + ' space-y-3">' +
+          '<div class="ds-subbox p-3 space-y-1.5">' +
+            row('כושר היום (VDot)', fc.vdotNow.toFixed(1)) +
+            row('שיפור צפוי עד המירוץ', ltr('+' + fc.gain.toFixed(1))) +
+            row('עמידה בנפח (' + s.totalActual + ' מתוך ' + s.totalPlanned + ' ק״מ)', s.volumeAdherence + '%') +
+            row('זמן צפוי ביום המירוץ', formatTotalTime(fc.predSec)) +
+          '</div>' +
+          '<p class="text-sm font-extrabold">הסיכוי לפי זמן סיום</p>' +
+          '<div class="ds-table-wrap"><table class="ds-table" style="min-width:0"><thead><tr><th>זמן</th><th>קצב לק״מ</th><th>סיכוי</th></tr></thead><tbody>' + timeRows + '</tbody></table></div>' +
+          '<p class="text-xs" style="color: var(--muted);">' + (fc.hasTest
+              ? 'מבוסס על מבחן ' + s.lastTest.distance_km + ' ק״מ ב-' + fmtTestTime(s.lastTest.time_sec) + ' (' + fmtDM(new Date(s.lastTest.test_date + 'T00:00:00')) + ').'
+              : 'עדיין לא הוזן מבחן, לכן לפי 5 ק״מ ב-23:40 מספטמבר.') +
+            ' <button type="button" id="vdot-info-btn" class="ds-btn ds-btn-secondary px-3 text-xs" aria-expanded="false" aria-controls="vdot-info">ⓘ איך מחשבים</button></p>' +
+          '<p id="vdot-info" class="text-xs ds-subbox p-3" style="display:none; color: var(--muted);">' +
+            '<b>VDot</b> הוא מספר שמסכם את הכושר בריצה, לפי שיטת ג׳ק דניאלס. לוקחים את ה-VDot מהמבחן האחרון, מוסיפים שישית נקודה לכל שבוע מהמבחן עד המירוץ (כפול העמידה בנפח), ומתרגמים לזמן צפוי. ' +
+            'הסיכוי נקבע לפי המרחק בין הזמן הצפוי לזמן היעד, עם טווח טעות. זו הערכה, לא הסתברות מדעית, והיא מעוגלת ל-5% בין 5% ל-95%.</p>' +
               (IS_VIEWER || IS_DEMO ? '' :
                 '<div class="flex flex-wrap items-center gap-2 pt-1">' +
                   '<select id="test-dist" class="ds-input px-2 py-1 text-xs" aria-label="מרחק המבחן"><option value="5">5 ק״מ</option><option value="10">10 ק״מ</option></select>' +
@@ -4463,37 +4424,26 @@
                   (s.lastTest ? '<button type="button" id="test-del-btn" class="ds-btn px-3 py-1 text-xs">מחק את האחרונה</button>' : '') +
                 '</div>' +
                 '<p id="test-msg" class="text-xs" style="color: var(--muted);"></p>') +
-              '<p id="vdot-info" class="text-xs ds-subbox p-2.5" style="display:none; color: var(--muted);">' +
-                '<b>VDot</b> הוא מספר שמסכם את רמת הכושר שלך בריצה: ככל שהוא גבוה יותר, אתה יכול לרוץ מהר יותר למרחק ארוך. ' +
-                'הוא מבוסס על שיטת ג׳ק דניאלס, שמתרגמת תוצאות ריצה לרמת כושר. ' +
-                'הציון מחושב כך: כשמוזנת תוצאת מבחן (5 או 10 ק״מ), הזמן שלך מתורגם ל-VDot. הציון מתחיל מאפס ב-VDot של ה-5 ק״מ מספטמבר (23:40), ומגיע למאה אחוז ב-VDot של זמן היעד (' + (s.targetVdot != null ? s.targetVdot : 'לפי היעד') + '). ' +
-                'עד שמוזן מבחן, הציון נלקח מערך ה-VO2max האחרון בשעון גרמין (' + s.vo2 + '), בין 44 ל-50. ' +
-                'זמן אמיתי מדויק יותר מהערכת השעון, ולכן תוצאת המבחן מחליפה אותה.' +
-              '</p>' +
-            '</div>' +
-            '<div class="ds-subbox ds-inset p-2.5 text-center text-xs font-mono-num font-bold">' +
-              '0.4×' + s.volumeAdherence + ' + 0.35×' + s.easyTrend + ' + 0.25×' + s.testScore + ' = ' + s.score + '%' +
-            '</div>' +
-          '</div>' +
-      '</header>' +
+        '</div>' +
+      '</header>';
 
-      sec('next', '⏭️', 'האימון הבא' + (next ? ': ' + nextTitle : ''), next ? nextWhen + (nextTest || nextRace ? '' : ' · ' + next.desc) : 'אין אימון ממתין', '',
-        nextCard || '<p class="text-sm">אין אימון ממתין.</p>') +
+    document.getElementById('app-title').textContent = daysLeft > 0 ? 'חצי מרתון · עוד ' + daysLeft + ' ימים' : daysLabel;
 
-      sec('legs', '🦵', 'חיזוק רגליים', legsSec.line, legsSec.lv, legsSec.body) +
+    main.innerHTML =
+      demoBanner +
+      heroCard +
+
+      '<section class="ds-card p-4 space-y-3" id="sec-next">' +
+        '<div class="flex items-center justify-between gap-2"><h2 class="text-lg font-black">האימון הבא</h2>' +
+          '<span class="text-sm" style="color: var(--muted);">' + nextWhen + '</span></div>' +
+        (next ? '<p class="text-xl font-black">' + nextTitle + (nextTest || nextRace ? '' : ' · ' + next.desc) + '</p>' : '') +
+        nextBody +
+      '</section>' +
 
       kpis +
-
-      '<div class="flex flex-wrap gap-2 justify-end">' +
-        '<button type="button" id="acc-open-all" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs">פתח הכול</button>' +
-        '<button type="button" id="acc-close-all" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs">סגור הכול</button>' +
-      '</div>' +
-
-      sec('last', '🏃', 'הריצה האחרונה', lastLine, qMatch ? verdictLv(qMatch.verdict) : '', lastBody) +
-      sec('insights', '💡', 'תובנות והנחיות', 'מה נשאר השבוע', rhrLv, ins.left) +
-      sec('plan', '🗓️', 'התוכנית הכללית', 'שבוע ' + curWi + ' מתוך 15 · ' + curWeekKm.toFixed(1) + ' מתוך ' + (curPlan ? curPlan.km : '?') + ' ק״מ', weekLv, planBody) +
-      sec('daily', '📋', 'הסיכום היומי', 'יום ' + HE_DAYS[todayStart().getDay()] + ' ' + fmtDM(todayStart()), rhrLv,
-        ins.today + chartCard('דופק מנוחה — RHR', '<span class="ds-chip text-xs">28 ימים אחרונים</span>', 'chart-rhr', '● יומי · קו כחול: ממוצע 7 ימים · קו מקווקו: סף התראה ' + RHR_ALERT_AVG7 + ' · נקודה אדומה: 60 ומעלה. יש מדידה רק בימי אימון.')) +
+      lastCard +
+      (IS_VIEWER ? '' : sec('legs', '🦵', 'חיזוק רגליים', legsSec.line, legsSec.lv, legsSec.body)) +
+      sec('plan', '🗓️', 'התוכנית הכללית', 'גרפים וטבלת ' + PLAN.length + ' שבועות', '', planBody) +
       sec('types', '📊', 'ניתוח לפי סוג ריצה', 'איכות · קלות · ארוכות', '',
         '<div class="flex flex-wrap gap-2" role="tablist">' +
         [['quality', 'איכות'], ['easy', 'קלות'], ['long', 'ארוכות']].map(x => '<button type="button" role="tab" class="ds-chip ' + (TYPE_TAB === x[0] ? 'ds-chip-accent' : '') + '" data-tab="' + x[0] + '" aria-selected="' + (TYPE_TAB === x[0]) + '">' + x[1] + '</button>').join('') +
@@ -4502,14 +4452,13 @@
       '<div data-pane="easy"' + (TYPE_TAB === 'easy' ? '' : ' hidden') + '>' + chartCard('ריצות קלות — קצב באותו דופק (135–150)', '<span class="ds-chip text-xs">קו מגמה</span>', 'chart-easy', 'ריצות של 4 ק״מ ומעלה, 6 חודשים אחרונים, ציר לפי תאריך. נקודות דהויות: לפני התוכנית. קו המגמה מחושב מריצות התוכנית בלבד (מ-3 ריצות). הקו צפוי לרדת ככל שהסיבולת משתפרת.') + '</div>' +
       '<div data-pane="long"' + (TYPE_TAB === 'long' ? '' : ' hidden') + '>' + chartCard('ריצות ארוכות – מגמת קצב', '<span class="ds-chip text-xs">קו מגמה</span>', 'chart-long', 'ריצות של 4 ק״מ ומעלה, 3 חודשים אחרונים. המספר ליד נקודה: ק״מ. צבע לפי דופק: ירוק עד 143, כתום 144 עד 150, אדום מעל 150. נקודות דהויות: לפני התוכנית. קו המגמה מריצות התוכנית בלבד.') + '</div>');
 
+
     // ── wire up dynamic controls
     const secs = Array.from(main.querySelectorAll('details[data-sec]'));
     secs.forEach(d => d.addEventListener('toggle', () => {
       if (d.open) OPEN_SECS.add(d.dataset.sec); else OPEN_SECS.delete(d.dataset.sec);
       if (d.open) requestAnimationFrame(() => redrawCharts());   // גרפים מצוירים לפי רוחב גלוי
     }));
-    document.getElementById('acc-open-all').addEventListener('click', () => secs.forEach(d => { d.open = true; }));
-    document.getElementById('acc-close-all').addEventListener('click', () => secs.forEach(d => { d.open = false; }));
     const tabs = Array.from(main.querySelectorAll('[data-tab]'));
     tabs.forEach(b => b.addEventListener('click', () => {
       TYPE_TAB = b.dataset.tab;
@@ -4924,7 +4873,9 @@
     const modal = document.getElementById('chat-modal');
     const input = document.getElementById('chat-input');
     chatLoad();
-    fab.style.display = 'inline-flex';
+    const topCoach = document.getElementById('top-coach-btn');
+    topCoach.style.display = '';
+    topCoach.addEventListener('click', () => fab.click());
     const open = () => {
       CHAT_VIEW = 'chat'; chatRender(); modal.classList.add('open');
       if (!CHAT.length) chatSync();     // empty here? check whether the DB has a conversation from another device
