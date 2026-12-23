@@ -1150,6 +1150,7 @@
         </div>
 
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="goto-next-btn" type="button" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs" aria-label="מעבר לאימון הבא">⏭️ <span class="hidden sm:inline">האימון הבא</span><span class="sm:hidden">הבא</span></button>
           <button id="open-goal-modal-btn" class="ds-btn ds-btn-secondary px-3 py-1.5 text-xs">
             🎯 <span class="hidden sm:inline">הגדרת יעד</span><span class="sm:hidden">יעד</span>
           </button>
@@ -1414,7 +1415,7 @@
   let LAST_ROWS = [];
   let TESTS = [];         // שורות גולמיות מטבלת test_results
   let FORMULA_OPEN = false;
-  const OPEN_SECS = new Set(['last']);   // אילו סקשנים פתוחים (נשמר בין רינדורים)
+  const OPEN_SECS = new Set(['next', 'last']);   // אילו סקשנים פתוחים (נשמר בין רינדורים)
   let TYPE_TAB = 'quality';
   let IS_DEMO = false;
   let IS_VIEWER = false; // viewer = read-only: no editing of any field
@@ -1427,6 +1428,8 @@
   /* ========================================================================
      3. TRAINING PLAN (16 weeks; each week runs Sunday–Saturday, week 0 starts Wed 11.11)
      ======================================================================== */
+  /* עודכן 23.12.2026 (שבועות 6 עד 15). שדות: cf = מינימום אימוני קרוספיט פלג עליון, cfMax = מקסימום ·
+     legs = חיזוק רגליים (main אחרי ריצת האיכות, short אחרי הקלה) · opt = ריצה רביעית קלה, רשות · notes = הנחיה לאימון */
   const PLAN = [
     { week: 0, label: '0 – התאוששות', dates: '11–14.11', start: '2026-11-11', km: 11,  qual: null,              qd: null, easy: '30 דק׳',               long: '40 דק׳',                     cf: 3 },
     { week: 1, label: '1',            dates: '15–21.11', start: '2026-11-15', km: 24,  qual: 'פארטלק 40 דק׳',    qd: null, easy: '35 דק׳ + 4 סטריידים',  long: '11 ק״מ קל',                  cf: 3 },
@@ -1434,16 +1437,16 @@
     { week: 3, label: '3',            dates: '29.11–5.12', start: '2026-11-29', km: 28, qual: '6×800 מ׳ ב-4:15', qd: { reps: 6, pace: '4:15' }, easy: '40 דק׳ + 6 סטריידים',  long: '13 ק״מ קל',                  cf: 3 },
     { week: 4, label: '4 – הורדה + מבחן', dates: '6–12.12', start: '2026-12-06', km: 23, qual: 'מבחן 5 ק״מ',    qd: { test: true }, easy: '30 דק׳ קל',            long: '10 ק״מ קל',                  cf: 3 },
     { week: 5, label: '5',            dates: '13–19.12', start: '2026-12-13', km: 31,  qual: '2×15 דק׳ ב-4:40',  qd: { reps: 2, pace: '4:40' }, easy: '45 דק׳ + 6 סטריידים',  long: '14 ק״מ קל',                  cf: 3 },
-    { week: 6, label: '6',            dates: '20–26.12', start: '2026-12-20', km: 31,  qual: '5×1 ק״מ ב-4:15',   qd: { reps: 5, pace: '4:15' }, easy: '45 דק׳ קל',            long: '15 ק״מ, 3 אחרונים ב-4:50',   cf: 3 },
-    { week: 7, label: '7',            dates: '27.12–2.1', start: '2026-12-27', km: 33, qual: '3×2 ק״מ ב-4:40',   qd: { reps: 3, pace: '4:40' }, easy: '45 דק׳ + 6 סטריידים',  long: '16 ק״מ קל',                  cf: 3 },
-    { week: 8, label: '8 – הורדה',    dates: '3–9.1',    start: '2027-01-03', km: 25,  qual: '20 דק׳ רציף ב-4:40', qd: { reps: 1, pace: '4:40' }, easy: '35 דק׳ קל',          long: '12 ק״מ קל',                  cf: 3 },
-    { week: 9, label: '9',            dates: '10–16.1',  start: '2027-01-10', km: 35,  qual: '4×2 ק״מ ב-4:40',   qd: { reps: 4, pace: '4:40' }, easy: '50 דק׳ + 6 סטריידים',  long: '17 ק״מ, 5 אחרונים ב-4:50',   cf: 3 },
-    { week: 10, label: '10',          dates: '17–23.1',  start: '2027-01-17', km: 35,  qual: '6×1 ק״מ ב-4:10',   qd: { reps: 6, pace: '4:10' }, easy: '50 דק׳ קל',            long: '18 ק״מ קל',                  cf: 3 },
-    { week: 11, label: '11',          dates: '24–30.1',  start: '2027-01-24', km: 35,  qual: '3×3 ק״מ ב-4:47',   qd: { reps: 3, pace: '4:47' }, easy: '45 דק׳ + 6 סטריידים',  long: '16 ק״מ + 2×4 ק״מ ב-4:47',    cf: 3 },
-    { week: 12, label: '12 – הורדה + מבחן', dates: '31.1–6.2', start: '2027-01-31', km: 27, qual: '4×1 ק״מ ב-4:20', qd: { reps: 4, pace: '4:20' }, easy: '40 דק׳ קל',            long: 'מבחן 10 ק״מ',                cf: 3 },
-    { week: 13, label: '13 – שיא',    dates: '7–13.2',   start: '2027-02-07', km: 38,  qual: '2×5 ק״מ ב-4:47',   qd: { reps: 2, pace: '4:47' }, easy: '45 דק׳ קל',            long: '18 ק״מ, 6 אחרונים ב-4:50',   cf: 3 },
-    { week: 14, label: '14 – טייפר',  dates: '14–20.2',  start: '2027-02-14', km: 27,  qual: '3×2 ק״מ ב-4:47',   qd: { reps: 3, pace: '4:47' }, easy: '40 דק׳ קל',            long: '12 ק״מ קל',                  cf: 2 },
-    { week: 15, label: '15 – מירוץ',  dates: '21–27.2',  start: '2027-02-21', km: 32,  qual: '30 דק׳ קל עם 3×1 ק״מ', qd: null, easy: '20 דק׳ + 4 סטריידים', long: 'המירוץ 21.1 ק״מ',        cf: 1 }
+    { week: 6, label: '6', dates: '20–26.12', start: '2026-12-20', km: 31, qual: '5×1 ק״מ ב-4:15', qd: { reps: 5, pace: '4:15' }, easy: '45 דק׳ קל', long: '15 ק״מ, 3 אחרונים ב-4:50', cf: 1, cfMax: 2, notes: { long: 'אם דופק המנוחה בבוקר 58 ומעלה: כל ה-15 ק״מ בקל, בלי הסיום המהיר.' } },
+    { week: 7, label: '7', dates: '27.12–2.1', start: '2026-12-27', km: 34, qual: '3×2 ק״מ ב-4:50', qd: { reps: 3, pace: '4:50' }, easy: '45 דק׳ + 6 סטריידים', long: '16 ק״מ קל', cf: 1, cfMax: 2, legs: { main: '2 סטים, משקל קל (שבוע היכרות)', short: true } },
+    { week: 8, label: '8 – הורדה + מבחן', dates: '3–9.1', start: '2027-01-03', km: 27, qual: 'מבחן 5 ק״מ', qd: { test: true }, easy: '35 דק׳ קל', long: '12 ק״מ קל', cf: 1, cfMax: 2, legs: { short: true }, notes: { quality: 'עד 22:30: היעד 1:40 נשאר פתוח. 22:30 עד 23:00: נשארים על 1:42. מעל 23:00: עוד לא מחליטים, מחכים למבחן 10 ק״מ.' } },
+    { week: 9, label: '9', dates: '10–16.1', start: '2027-01-10', km: 38, qual: '4×2 ק״מ ב-4:45', qd: { reps: 4, pace: '4:45' }, easy: '45 דק׳ + 6 סטריידים', long: '17 ק״מ, 5 אחרונים ב-4:50', cf: 1, cfMax: 2, legs: { main: '3 סטים', short: true }, opt: true },
+    { week: 10, label: '10', dates: '17–23.1', start: '2027-01-17', km: 38, qual: '6×1 ק״מ ב-4:20', qd: { reps: 6, pace: '4:20' }, easy: '50 דק׳ קל', long: '18 ק״מ קל', cf: 1, cfMax: 2, legs: { main: '3 סטים', short: true }, opt: true },
+    { week: 11, label: '11', dates: '24–30.1', start: '2027-01-24', km: 40, qual: '3×3 ק״מ ב-4:47', qd: { reps: 3, pace: '4:47' }, easy: '40 דק׳ + 6 סטריידים', long: '19 ק״מ קל', cf: 1, cfMax: 2, legs: { main: '3 סטים', short: true }, opt: true },
+    { week: 12, label: '12 – הורדה + מבחן', dates: '31.1–6.2', start: '2027-01-31', km: 30, qual: '4×1 ק״מ ב-4:20', qd: { reps: 4, pace: '4:20' }, easy: '40 דק׳ קל', long: 'מבחן 10 ק״מ', cf: 1, cfMax: 2, legs: { main: '2 סטים, משקל קל' }, notes: { long: 'עד 45:10: אפשר ללכת על 1:40. עד 46:00: נשארים על 1:42. מעל 46:00: יעד של 1:43 עד 1:45.' } },
+    { week: 13, label: '13 – שיא', dates: '7–13.2', start: '2027-02-07', km: 40, qual: '2×5 ק״מ ב-4:47', qd: { reps: 2, pace: '4:47' }, easy: '45 דק׳ קל', long: '18 ק״מ, 6 אחרונים ב-4:50', cf: 1, cfMax: 2, legs: { main: '2 סטים, בלי להעלות משקל' }, notes: { quality: 'רק אם מבחן 10 ק״מ יצא עד 45:10: לרוץ ב-4:44 במקום 4:47.' } },
+    { week: 14, label: '14 – טייפר', dates: '14–20.2', start: '2027-02-14', km: 29, qual: '3×2 ק״מ ב-4:47', qd: { reps: 3, pace: '4:47' }, easy: '40 דק׳ קל', long: '12 ק״מ קל', cf: 1, legs: { short: true } },
+    { week: 15, label: '15 – מירוץ', dates: '21–27.2', start: '2027-02-21', km: 32, qual: '30 דק׳ קל עם 3×1 ק״מ ב-4:47', qd: null, easy: '20 דק׳ + 4 סטריידים', long: 'המירוץ 21.1 ק״מ', cf: 1 }
   ];
 
   /* ========================================================================
@@ -1780,6 +1783,13 @@
   });
 
   document.getElementById('open-goal-modal-btn').addEventListener('click', openGoalModal);
+  document.getElementById('goto-next-btn').addEventListener('click', () => {
+    const el = document.getElementById('sec-next');
+    if (!el) return;
+    el.open = true;
+    const bar = document.getElementById('app-switcher');
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - (bar ? bar.offsetHeight : 0) - 8, behavior: 'smooth' });
+  });
   document.getElementById('close-goal-modal-btn').addEventListener('click', closeGoalModal);
   document.getElementById('cancel-goal-btn').addEventListener('click', closeGoalModal);
   goalModal.addEventListener('click', e => { if (e.target === goalModal) closeGoalModal(); });
@@ -2138,6 +2148,23 @@
     };
   }
 
+  /* קרוספיט: מינימום ומקסימום לשבוע. חיזוק רגליים: אימון מרכזי ואימון קצר (פירוט: claude/half-marathon-plan.md) */
+  function cfTarget(pl) { return pl ? (pl.cfMax && pl.cfMax > pl.cf ? pl.cf + '–' + pl.cfMax : String(pl.cf)) : '1'; }
+  const LEGS_MAIN = ['סקוואט (מוט או גובלט) · 5 חזרות', 'דדליפט רומני (RDL) · 6 חזרות', 'ספליט סקוואט · 6 לכל רגל', 'הרמות עקב, ברך ישרה · 12 חזרות'];
+  const LEGS_SHORT = ['הרמות עקב, ברך כפופה · 2×15', 'גשר ירכיים על רגל אחת · 2×10 לכל רגל', 'ירידה איטית ממדרגה · 2×8 לכל רגל', 'פלאנק צד · 2×30 שנ׳ לכל צד'];
+  function legsFor(pl, kind) {
+    if (!pl || !pl.legs) return null;
+    if (kind === 'quality' && pl.legs.main) return { title: 'חיזוק רגליים, 30 דק׳', sub: pl.legs.main, list: LEGS_MAIN,
+      tip: 'אותו יום, אחרי הריצה (עדיף כמה שעות אחריה). עוצרים כשנשארות 2 עד 3 חזרות ברזרבה. לא בחמישי, לפני הריצה הארוכה.' };
+    if (kind === 'easy' && pl.legs.short) return { title: 'חיזוק רגליים קצר, 12 דק׳', sub: 'בלי משקל', list: LEGS_SHORT,
+      tip: 'מיד אחרי הריצה הקלה. לא עד כשל.' };
+    return null;
+  }
+  function legsText(pl) {
+    if (!pl || !pl.legs) return '';
+    return [pl.legs.main ? 'אחרי ריצת האיכות: ' + pl.legs.main : '', pl.legs.short ? 'אחרי הריצה הקלה: 12 דק׳' : ''].filter(Boolean).join(' · ');
+  }
+
   function typeLabel(t) {
     return { running_easy:'ריצה קלה', running_quality:'ריצת איכות', running_long:'ריצה ארוכה', crossfit:'קרוספיט' }[t] || t;
   }
@@ -2161,9 +2188,8 @@
     5: { rep: { c: 'time', v: 900 }, rec: { c: 'time', v: 180 } },
     6: { rep: { c: 'distance', v: 1000 }, rec: { c: 'time', v: 120 } },
     7: { rep: { c: 'distance', v: 2000 }, rec: { c: 'time', v: 120 } },
-    8: { rep: { c: 'time', v: 1200 }, rec: null },
     9: { rep: { c: 'distance', v: 2000 }, rec: { c: 'time', v: 120 } },
-    10: { rep: { c: 'distance', v: 1000 }, rec: { c: 'time', v: 90 } },
+    10: { rep: { c: 'distance', v: 1000 }, rec: { c: 'time', v: 120 } },
     11: { rep: { c: 'distance', v: 3000 }, rec: { c: 'time', v: 120 } },
     12: { rep: { c: 'distance', v: 1000 }, rec: { c: 'time', v: 120 } },
     13: { rep: { c: 'distance', v: 5000 }, rec: { c: 'time', v: 180 } },
@@ -2253,7 +2279,10 @@
   function getNextWorkout(currentWeekIdx, completions) {
     const plan = PLAN[currentWeekIdx];
     if (!plan) return null;
-    if (!completions.quality && plan.qual) return { kind:'quality', type:'ריצת איכות', desc: plan.qual, week: currentWeekIdx };
+    // איכות שהוחמצה מוצעת עד רביעי (מבחן עד חמישי), כדי לא להצמיד אותה לריצה הארוכה; בשבוע המירוץ עד שלישי
+    const dow = getWeekOf(todayStart()) === currentWeekIdx ? todayStart().getDay() : 0;
+    const qLast = currentWeekIdx === PLAN.length - 1 ? 2 : plan.qd && plan.qd.test ? 4 : 3;
+    if (!completions.quality && plan.qual && dow <= qLast) return { kind:'quality', type:'ריצת איכות', desc: plan.qual, week: currentWeekIdx };
     // לפי סדר הימים: קלה (רביעי) ואז ארוכה (שישי). משישי והלאה ארוכה שעוד לא בוצעה קודמת לקלה שהוחמצה.
     const longDue = !completions.long && todayStart().getDay() >= 5;
     if (!completions.easy && !longDue) return { kind:'easy', type:'ריצה קלה', desc: plan.easy, week: currentWeekIdx };
@@ -2527,7 +2556,7 @@
     return { strip: strip, footer: footer };
   }
 
-  const WEEK_TEMPLATE = { 0: 'cf', 1: 'quality', 2: 'cf', 3: 'easy', 4: 'cf', 5: 'long', 6: 'rest' };
+  const WEEK_TEMPLATE = { 0: 'cf', 1: 'quality', 2: 'cf', 3: 'easy', 4: 'rest', 5: 'long', 6: 'rest' };
   const KIND_LABEL = { cf: 'קרוספיט', quality: 'ריצת איכות', easy: 'ריצה קלה', long: 'ריצה ארוכה', rest: 'מנוחה' };
 
   function plannedFor(date) {
@@ -2538,8 +2567,8 @@
     if (kind === 'quality') desc = pl.qual || 'אין ריצת איכות בשבוע זה';
     else if (kind === 'easy') desc = pl.easy;
     else if (kind === 'long') desc = pl.long;
-    else if (kind === 'cf') desc = 'לפי המסלול הרגיל (' + pl.cf + ' אימונים בשבוע)';
-    else desc = 'מנוחה, או ריצה קלה אופציונלית';
+    else if (kind === 'cf') desc = (date.getDay() === 0 ? 'רשות, ' : '') + 'פלג גוף עליון (' + cfTarget(pl) + ' אימונים בשבוע)';
+    else desc = date.getDay() === 4 ? 'מנוחה לפני הריצה הארוכה' : pl.opt ? 'מנוחה, או ריצה רביעית קלה של 20–25 דק׳ (רשות)' : 'מנוחה';
     return { wi: wi, kind: kind, label: KIND_LABEL[kind], desc: desc };
   }
 
@@ -2580,7 +2609,7 @@
     } else if (todayPlan) {
       t.push(li('📋', 'מתוכנן להיום: <b>' + todayPlan.label + '</b> — ' + todayPlan.desc));
     }
-    if (todayPlan && todayPlan.kind === 'rest' && !todayRows.length) t.push(li('😴', 'שבת היא יום מנוחה. שתייה, שינה ומתיחות קלות.'));
+    if (todayPlan && todayPlan.kind === 'rest' && !todayRows.length) t.push(li('😴', today.getDay() === 4 ? 'היום נחים כדי להגיע רענן לריצה הארוכה: שתייה, פחמימות ושינה.' : 'שבת היא יום מנוחה. שתייה, שינה ומתיחות קלות.'));
     if (rhrLevelTxt) t.push(li('', rhrLevelTxt + (st.stale ? ' · המדידה האחרונה ישנה' : '')));
 
     // ── נשאר השבוע (במקום "מחר")
@@ -2606,7 +2635,9 @@
         m.push(li(x.k === 'quality' ? '🎯' : x.k === 'long' ? '🏃' : '👟', '<b>' + (isT ? pl.qual : kName(x.k)) + '</b>' + (isT ? '' : ' — ' + kDesc(x.k)) + ' · ' + when));
       });
       const cfLeft = Math.max(0, pl.cf - completions.cf);
-      if (cfLeft) m.push(li('🏋️', 'קרוספיט: ' + completions.cf + ' מתוך ' + pl.cf + ' בוצעו, נשאר' + (cfLeft > 1 ? 'ו ' + cfLeft : ' 1') + '.'));
+      if (cfLeft) m.push(li('🏋️', 'קרוספיט: ' + completions.cf + ' מתוך ' + ltr(cfTarget(pl)) + ' בוצעו.'));
+      if (pl.legs && !(completions.quality && completions.easy)) m.push(li('🦵', 'חיזוק רגליים: ' + legsText(pl)));
+      if (pl.opt) m.push(li('➕', 'רשות: ריצה רביעית קלה של 20–25 דק׳ בשבת, רק אם דופק המנוחה עד 56 ואין כאב.'));
       if (!left.length && !cfLeft) m.push(li('🎉', 'כל אימוני השבוע בוצעו. שאר הימים: מנוחה או ריצה קלה קצרה בלבד.'));
       if (left.length && left[0].k === 'quality') m.push(li('💡', 'לפני ' + kName('quality') + ': חימום מלא של 15 דקות, שתייה של 500 מ״ל לפחות.'));
       if (left.some(x => x.k === 'long')) m.push(li('💡', 'בארוכה: דופק מתחת ל-145 וקצב קל.'));
@@ -3321,10 +3352,24 @@
       '<div class="' + (main ? 'flex-[1.6] ds-subbox p-3.5' : 'flex-1 ds-subbox p-3') + ' text-center"' +
       (main ? ' style="background: var(--accent); color: var(--accent-fg);"' : '') + '>' +
         '<div class="text-xs font-bold"' + (main ? '' : ' style="color: var(--muted);"') + '>' + label + '</div>' +
-        '<div class="font-mono-num text-lg font-bold mt-1">' + val + '</div>' +
+        '<div class="font-mono-num text-lg font-bold mt-1">' + (/^\d+(\.\d+)? [א-ת]/.test(val) ? '<span dir="rtl" style="unicode-bidi:isolate">' + val + '</span>' : val) + '</div>' +
         '<div class="text-xs mt-0.5"' + (main ? ' style="opacity:.9"' : ' style="color: var(--muted);"') + '>' + sub + '</div>' +
       '</div>';
     const arrow = '<div class="flow-arrow text-center">←</div>';
+
+    if (/המירוץ/.test(desc)) return seg('המירוץ', '<span dir="rtl" style="unicode-bidi:isolate">21.1 ק״מ</span>', 'מתחילים ברוגע, לוחצים רק מק״מ 16', true);
+    const testM = /מבחן\s*(\d+)\s*ק/.exec(desc);
+    if (testM) {
+      return seg('חימום', '<span dir="rtl" style="unicode-bidi:isolate">15 דק׳</span>', 'קל + 3 סטריידים') + arrow +
+             seg('מבחן', '<span dir="rtl" style="unicode-bidi:isolate">' + testM[1] + ' ק״מ</span>', 'מאמץ מלא, קצב אחיד', true) + arrow +
+             seg('שחרור', '<span dir="rtl" style="unicode-bidi:isolate">10 דק׳</span>', 'קל');
+    }
+    const lastM = /^(\d+) ק[״"]מ, (\d+) אחרונים ב-(\d:\d\d)/.exec(desc);
+    if (lastM && type === 'ריצה ארוכה') {
+      const h = t => '<span dir="rtl" style="unicode-bidi:isolate">' + t + '</span>';
+      return seg('ריצה קלה', h((+lastM[1] - +lastM[2]) + ' ק״מ'), 'דופק &lt;145, כולל חימום', true) + arrow +
+             seg('סיום מהיר', h(lastM[2] + ' ק״מ אחרונים'), 'קצב ' + ltr(lastM[3]));
+    }
 
     if (type === 'ריצה ארוכה') {
       const kmMatch = desc.match(/(\d+) ק[״"]מ/);
@@ -3436,7 +3481,7 @@
     if (kind === 'quality') return pl.qual || 'אין ריצת איכות בשבוע הזה';
     if (kind === 'easy') return pl.easy;
     if (kind === 'long') return pl.long;
-    return pl.cf + ' אימוני קרוספיט';
+    return cfTarget(pl) + ' אימוני קרוספיט' + (pl.cfMax ? ', פלג גוף עליון' : '');
   }
   function weekState(wi) {
     const cur = getCurrentWeekIndex();
@@ -3453,7 +3498,7 @@
     const done = kind === 'cf' ? wRows.length >= needed : wRows.length > 0;
     let status;
     if (st === 'future') status = '<span class="ds-chip">⏳ עדיין לא הגיע זמנו</span>';
-    else if (done) status = '<span class="ds-chip ds-chip-success">✅ בוצע' + (kind === 'cf' ? ' (' + wRows.length + '/' + needed + ')' : '') + '</span>';
+    else if (done) status = '<span class="ds-chip ds-chip-success">✅ בוצע' + (kind === 'cf' ? ' (' + wRows.length + ')' : '') + '</span>';
     else if (kind === 'cf' && wRows.length) status = '<span class="ds-chip ds-chip-warn">⏳ ' + wRows.length + '/' + needed + ' בוצעו</span>';
     else if (kind === 'quality' && !pl.qual) status = '<span class="ds-chip">לא מתוכנן</span>';
     else status = '<span class="ds-chip ' + (st === 'past' ? 'ds-chip-danger' : '') + '">' + (st === 'past' ? '❌ לא בוצע' : '⏳ עוד לא בוצע') + '</span>';
@@ -3501,7 +3546,7 @@
       const meta = KIND_META[kind];
       const done = kind === 'cf' ? comp.cf >= pl.cf : comp[kind];
       const mark = (kind === 'quality' && !pl.qual) ? '—' : (kind === 'long' && wi === 15 && started) ? '🏁' : done ? '✅' : (st === 'past' ? '❌' : '⏳');
-      const extra = kind === 'cf' && started ? ' · ' + comp.cf + '/' + pl.cf : '';
+      const extra = kind === 'cf' && started ? ' · ' + comp.cf + ' בוצעו' : '';
       return '<button type="button" class="ds-subbox detail-row-btn" data-act="kind:' + wi + ':' + kind + '">' +
         '<span><span class="font-bold text-sm">' + meta.icon + ' ' + meta.label + extra + '</span>' +
         '<span class="block text-xs mt-0.5" style="color: var(--muted);">' + plannedText(pl, kind) + '</span></span>' +
@@ -3522,6 +3567,8 @@
       '<div class="flex flex-wrap gap-2">' + stateChip + '</div>' +
       tilesGrid(tiles) +
       '<p class="text-xs font-bold uppercase pt-1" style="color: var(--muted);">תוכנית השבוע (לחיצה לפירוט)</p>' + planItems +
+      (pl.legs ? '<div class="ds-subbox p-3 text-sm"><b>🦵 חיזוק רגליים</b><span class="block text-xs mt-0.5" style="color: var(--muted);">' + legsText(pl) + '</span></div>' : '') +
+      (pl.opt ? '<div class="ds-subbox p-3 text-sm"><b>➕ ריצה רביעית, רשות</b><span class="block text-xs mt-0.5" style="color: var(--muted);">20–25 דק׳ קל בשבת, רק אם דופק המנוחה עד 56 ואין כאב</span></div>' : '') +
       '<p class="text-xs font-bold uppercase pt-1" style="color: var(--muted);">הפעילויות שנרשמו</p>' + activities);
   }
 
@@ -3865,7 +3912,7 @@
       { kind: 'quality', done: completions.quality, label: 'ריצת איכות' },
       { kind: 'easy', done: completions.easy, label: 'ריצה קלה' },
       { kind: 'long', done: completions.long, label: 'ריצה ארוכה' },
-      { kind: 'cf', done: completions.cf >= (curPlan ? curPlan.cf : 3), label: 'קרוספיט ' + completions.cf + '/' + (curPlan ? curPlan.cf : 3) }
+      { kind: 'cf', done: completions.cf >= (curPlan ? curPlan.cf : 3), label: 'קרוספיט ' + completions.cf + ' מתוך ' + ltr(cfTarget(curPlan)) }
     ].map(w => '<span class="ds-chip ' + (w.done ? 'ds-chip-success' : '') + '"' + actAttr('kind:' + curWi + ':' + w.kind) + '>' + (w.done ? '✅' : '⏳') + ' ' + w.label + '</span>').join('');
 
     // ── next workout
@@ -3874,21 +3921,39 @@
     const GW = next ? garminWorkoutFor(next) : null;
     GARMIN_PENDING = GW;
     const weekBlock = buildWeekBanner(curWi, curWeekKm);
+    const nextTest = next && /מבחן/.test(next.desc);
+    const nextRace = next && /המירוץ/.test(next.desc);
+    const nextTitle = next ? (nextTest || nextRace ? next.desc : next.type) : '';
+    const nextDay = next ? garminDefaultDate(next) : null;
+    const nextWhen = !next ? '' : 'יום ' + HE_DAYS[nextDay.getDay()] + ' ' + fmtDM(nextDay) +
+      (dayDiff(nextDay, todayStart()) === 0 ? ' · היום' : dayDiff(nextDay, todayStart()) === 1 ? ' · מחר' : '');
+    const nextNote = next && nextPlan.notes && nextPlan.notes[next.kind];
+    const nextLegs = next ? legsFor(nextPlan, next.kind) : null;
+    // מה בא אחרי האימון הבא, באותו שבוע (או האיכות של השבוע שאחריו)
+    const afterTxt = (() => {
+      if (!next) return '';
+      const order = ['quality', 'easy', 'long'], comp = next.week === curWi ? completions : {};
+      const k = order.slice(order.indexOf(next.kind) + 1).find(x => !comp[x]);
+      const f = new Date(nextPlan.start + 'T00:00:00');
+      if (k) {
+        const d = new Date(f.getTime() + ({ quality: 1, easy: 3, long: 5 }[k] - f.getDay()) * DAY_MS);
+        if (d > nextDay) return (/מבחן|המירוץ/.test(nextPlan[k]) ? '' : KIND_LABEL[k] + ' · ') + (k === 'quality' ? nextPlan.qual : nextPlan[k]) + ' · יום ' + HE_DAYS[d.getDay()] + ' ' + fmtDM(d);
+      }
+      const nw = PLAN[next.week + 1];
+      if (!nw || !nw.qual) return '';
+      const d2 = new Date(new Date(nw.start + 'T00:00:00').getTime() + DAY_MS);
+      return (nw.qd && nw.qd.test ? '' : 'ריצת איכות · ') + nw.qual + ' · יום ' + HE_DAYS[d2.getDay()] + ' ' + fmtDM(d2);
+    })();
     const nextCard = next ? (
-      '<div class="ds-subbox p-4 space-y-5">' +
-        '<div class="flex flex-wrap items-start justify-between gap-3">' +
-          '<div>' +
-            '<span class="ds-chip ds-chip-accent text-xs mb-1.5">האימון הבא 🏃</span>' +
-            '<h2 class="text-xl sm:text-2xl font-black mt-1">' + next.type + ' — שבוע ' + next.week + '</h2>' +
-          '</div>' +
-          '<div class="flex flex-wrap gap-2">' +
-            '<span class="ds-chip text-xs link-date"' + actAttr('week:' + next.week) + '>📅 שבוע ' + (nextPlan ? ltr(nextPlan.dates) : '') + '</span>' +
-            '<span class="ds-chip text-xs"' + actAttr('kind:' + next.week + ':' + next.kind) + '>📋 ' + next.desc + '</span>' +
-          '</div>' +
+      '<div class="space-y-4">' +
+        '<div class="flex flex-wrap gap-2">' +
+          '<span class="ds-chip text-xs"' + actAttr('kind:' + next.week + ':' + next.kind) + '>📋 מתוכנן ובוצע</span>' +
+          '<span class="ds-chip text-xs link-date"' + actAttr('week:' + next.week) + '>שבוע ' + next.week + ' המלא</span>' +
         '</div>' +
+        (nextNote ? '<div class="ds-subbox p-3 text-sm font-medium flex items-start gap-2"><span>📌</span><span>' + nextNote + '</span></div>' : '') +
         '<div>' +
           '<p class="text-xs font-bold uppercase mb-2.5" style="color: var(--muted);">מבנה האימון</p>' +
-          (next.type === 'ריצה ארוכה' && /(\d+) ק[״"]מ/.test(next.desc) ?
+          (next.type === 'ריצה ארוכה' && !nextTest && !nextRace && /(\d+) ק[״"]מ/.test(next.desc) ?
             '<p class="text-sm font-bold mb-2.5">סה״כ ' + next.desc.match(/(\d+) ק[״"]מ/)[1] + ' ק״מ, כולל חימום ושחרור</p>' : '') +
           '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">' +
             buildWorkoutFlow(next.desc, next.type) +
@@ -3917,6 +3982,13 @@
             '</div>' +
             '<div id="garmin-msg" class="text-xs" style="color: var(--muted);"></div>' +
           '</div>' : '') +
+        (nextLegs ?
+          '<div class="ds-subbox p-4 space-y-2 text-sm">' +
+            '<p class="font-extrabold">🦵 ' + nextLegs.title + ' <span class="font-medium" style="color: var(--muted);">· ' + nextLegs.sub + '</span></p>' +
+            '<ul class="space-y-1 pr-4" style="list-style: disc;">' + nextLegs.list.map(x => '<li>' + x + '</li>').join('') + '</ul>' +
+            '<p class="text-xs" style="color: var(--muted);">' + nextLegs.tip + '</p>' +
+          '</div>' : '') +
+        (afterTxt ? '<p class="text-sm font-medium" style="color: var(--muted);">ואחריו: ' + afterTxt + '</p>' : '') +
       '</div>'
     ) : '';
 
@@ -3984,7 +4056,7 @@
               '<span class="font-mono-num">' + comp.extraKm.toFixed(1) + '</span> מתוך <span class="font-mono-num">' + actual.toFixed(1) + '</span> ק״מ</span>' : '')
           : '—') + '</td>' +
         '<td style="white-space: nowrap;">' + kmCell + '</td>' +
-        kcell('cf', ((isPast || isCurrent) ? comp.cf + '/' + pl.cf : '0/' + pl.cf), 'font-mono-num') +
+        kcell('cf', ltr((isPast || isCurrent ? comp.cf : 0) + ' / ' + cfTarget(pl)), 'font-mono-num') +
       '</tr>';
     }).join('');
 
@@ -4172,6 +4244,9 @@
           '</div>' +
       '</header>' +
 
+      sec('next', '⏭️', 'האימון הבא' + (next ? ': ' + nextTitle : ''), next ? nextWhen + (nextTest || nextRace ? '' : ' · ' + next.desc) : 'אין אימון ממתין', '',
+        nextCard || '<p class="text-sm">אין אימון ממתין.</p>') +
+
       kpis +
 
       '<div class="flex flex-wrap gap-2 justify-end">' +
@@ -4180,7 +4255,7 @@
       '</div>' +
 
       sec('last', '🏃', 'הריצה האחרונה', lastLine, qMatch ? verdictLv(qMatch.verdict) : '', lastBody) +
-      sec('insights', '💡', 'תובנות והנחיות', next ? 'הבא: ' + next.type + ' · ' + next.desc : 'אין אימון ממתין השבוע', rhrLv, ins.left + nextCard) +
+      sec('insights', '💡', 'תובנות והנחיות', 'מה נשאר השבוע', rhrLv, ins.left) +
       sec('plan', '🗓️', 'התוכנית הכללית', 'שבוע ' + curWi + ' מתוך 15 · ' + curWeekKm.toFixed(1) + ' מתוך ' + (curPlan ? curPlan.km : '?') + ' ק״מ', weekLv, planBody) +
       sec('daily', '📋', 'הסיכום היומי', 'יום ' + HE_DAYS[todayStart().getDay()] + ' ' + fmtDM(todayStart()), rhrLv,
         ins.today + chartCard('דופק מנוחה — RHR', '<span class="ds-chip text-xs">28 ימים אחרונים</span>', 'chart-rhr', '● יומי · קו כחול: ממוצע 7 ימים · קו מקווקו: סף התראה ' + RHR_ALERT_AVG7 + ' · נקודה אדומה: 60 ומעלה. יש מדידה רק בימי אימון.')) +
