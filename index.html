@@ -3615,9 +3615,9 @@
     if (type === 'ריצה קלה') {
       const minMatch = desc.match(/(\d+) דק[׳']/);
       const mins = minMatch ? minMatch[1] : '40';
-      const hasStrides = desc.indexOf('סטריידים') !== -1;
+      const strides = /(\d+)\s*סטריידים/.exec(desc);
       return seg('ריצה', mins + ' דק׳', 'דופק &lt;145', true) +
-             (hasStrides ? arrow + seg('סטריידים', '4–6 × 20״', 'מהיר ורגוע') : '');
+             (strides ? arrow + seg('סטריידים', '<span dir="rtl" style="unicode-bidi:isolate">' + strides[1] + ' × 20 שנ׳</span>', 'מהיר ורגוע') : '');
     }
 
     const timesMatch = desc.match(/(\d+)×(\d+) דק[׳']/);
