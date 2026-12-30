@@ -1425,6 +1425,8 @@
   let LEGS_LOG = [];      // שורות גולמיות מטבלת strength_sessions (לרץ בלבד)
   let TESTS = [];         // שורות גולמיות מטבלת test_results
   let FORMULA_OPEN = false;
+  let TODO_INIT = false;   // הכרטיס הראשון ברשימת השבוע נפתח פעם אחת בטעינה
+  let STRENGTH_LABELS = [];   // סימונים מטבלת strength_labels: אימון כוח מהשעון שהיה קרוספיט (לרץ בלבד)
   const OPEN_SECS = new Set(['next', 'last']);   // אילו סקשנים פתוחים (נשמר בין רינדורים)
   let TYPE_TAB = 'quality';
   let IS_DEMO = false;
@@ -1944,6 +1946,15 @@
     } catch (e) { console.warn('strength_sessions', e); return []; }
   }
 
+  async function fetchStrengthLabels() {
+    if (IS_VIEWER) return [];
+    try {
+      const { data, error } = await sb.from('strength_labels').select('*').eq('user_id', DATA_UID);
+      if (error) throw new Error(error.message);
+      return data || [];
+    } catch (e) { console.warn('strength_labels', e); return []; }
+  }
+
   /* עדכון אחרון של הסוכן — חותמת זמן בלבד (טבלת sync_log), בלי חישובים */
   async function fetchLastSync() {
     try {
@@ -2054,6 +2065,18 @@
     const k = /(\d+(?:\.\d+)?)\s*ק[״"]מ/.exec(txt || ''), m = /(\d+)\s*דק/.exec(txt || '');
     return k ? { km: parseFloat(k[1]) } : m ? { min: +m[1] } : null;
   }
+  /* אימוני כוח מהשעון (type=crossfit): 'crossfit' = סומן כקרוספיט, 'legs' = חיזוק רגליים שנרשם גם בשעון, null = עוד לא סומן */
+  function strengthKinds(rows) {
+    const out = new Map(), labeled = new Set(STRENGTH_LABELS.map(x => new Date(x.workout_ts).getTime()));
+    const legDays = LEGS_LOG.filter(x => x.on_watch).map(x => x.session_date);
+    rows.filter(r => r.type === 'crossfit').forEach(r => {
+      if (labeled.has(new Date(r.ts).getTime())) { out.set(r, 'crossfit'); return; }
+      const i = legDays.indexOf(ilDateKey(r.ts));
+      if (i >= 0) legDays.splice(i, 1);
+      out.set(r, i >= 0 ? 'legs' : null);
+    });
+    return out;
+  }
   function weekSlots(rows, wi) {
     const pl = PLAN[wi] || {};
     const slots = { quality: [], easy: [], long: [], extra: [] };
@@ -2079,14 +2102,9 @@
       slots.extra.push(...easy.filter(r => r !== best));
     }
     slots.extra.sort((a, b) => new Date(a.ts) - new Date(b.ts));
-    // אימון רגליים שסומן „נרשם גם בשעון” מגיע מגרמין כ-crossfit: לא סופרים אותו כקרוספיט
-    const legDays = LEGS_LOG.filter(x => x.on_watch).map(x => x.session_date);
-    slots.cf = rows.filter(r => {
-      if (r.type !== 'crossfit') return false;
-      const i = legDays.indexOf(ilDateKey(r.ts));
-      if (i < 0) return true;
-      legDays.splice(i, 1); return false;
-    });
+    // אימון שהיה חיזוק רגליים לא נספר כקרוספיט
+    const kinds = strengthKinds(rows);
+    slots.cf = rows.filter(r => r.type === 'crossfit' && kinds.get(r) !== 'legs');
     return slots;
   }
   function weekCompletions(rows, wi) {
@@ -2322,7 +2340,7 @@
   function legDone(wi, kind) { return LEGS_LOG.find(x => x.kind === kind && getWeekOf(new Date(x.session_date + 'T00:00:00')) === wi) || null; }
   const legCanLog = () => !IS_VIEWER && !IS_DEMO && !!SESSION;
 
-  function showLegsForm(kind) {
+  function showLegsForm(kind, watchDate) {   // watchDate: תאריך של אימון כוח שזוהה בשעון
     if (!legCanLog() || !LEG_KIND[kind]) return;
     const K = LEG_KIND[kind], pl = PLAN[getCurrentWeekIndex()], last = legLast(kind);
     const today = todayStart().toLocaleDateString('en-CA');
@@ -2330,8 +2348,8 @@
     const pick = (name, opts, def) => '<div class="flex flex-wrap gap-2">' + opts.map(o => '<label class="ds-chip cursor-pointer"><input type="radio" name="' + name + '" value="' + o[0] + '"' + (o[0] === def ? ' checked' : '') + '> ' + o[1] + '</label>').join('') + '</div>';
     openDetail('🦵 סימון ' + K.title,
       '<form id="legs-form" class="space-y-4">' +
-        '<div class="flex gap-2">' + ['main', 'short'].map(k => '<button type="button" class="ds-chip ' + (k === kind ? 'ds-chip-accent' : '') + '" data-act="legsform:' + k + '">' + LEG_KIND[k].title + '</button>').join('') + '</div>' +
-        '<label class="text-sm font-bold block">מתי<input id="legs-date" type="date" class="ds-input px-3 py-2 text-sm font-mono-num" style="width:100%;" value="' + today + '" max="' + today + '" min="' + PLAN[0].start + '"></label>' +
+        '<div class="flex gap-2">' + ['main', 'short'].map(k => '<button type="button" class="ds-chip ' + (k === kind ? 'ds-chip-accent' : '') + '" data-act="legsform:' + k + (watchDate ? ':' + watchDate : '') + '">' + LEG_KIND[k].title + '</button>').join('') + '</div>' +
+        '<label class="text-sm font-bold block">מתי<input id="legs-date" type="date" class="ds-input px-3 py-2 text-sm font-mono-num" style="width:100%;" value="' + (watchDate || today) + '" max="' + today + '" min="' + PLAN[0].start + '"></label>' +
         '<div class="space-y-1.5"><p class="text-sm font-bold">איך היה</p>' + pick('lg-comp', [['full', 'ביצעתי הכול'], ['partial', 'חלק מהאימון']], 'full') + '</div>' +
         '<div class="space-y-2"><p class="text-sm font-bold">תרגילים <span class="font-medium text-xs" style="color: var(--muted);">' + (last ? '(מולא לפי הפעם הקודמת)' : '') + ' סטים 0 = לא ביצעתי</span></p>' +
           K.ids.map(id => { const ex = LEG_EX[id], x = last && (last.exercises || []).find(e => e.id === id);
@@ -2341,7 +2359,7 @@
               (ex.unit === 'sec' ? '' : '<label class="text-xs font-medium"><input type="checkbox" class="lx-slow"' + (x && x.slow ? ' checked' : '') + '> ירידה של 3 שניות</label>') + '</div>'; }).join('') + '</div>' +
         '<div class="space-y-1.5"><p class="text-sm font-bold">מאמץ</p>' + pick('lg-eff', [['easy', 'קל'], ['medium', 'בינוני'], ['hard', 'קשה']], 'medium') + '</div>' +
         '<label class="text-sm font-bold block">כאב: <span id="legs-pain-v" class="font-mono-num">0</span> מתוך 10<input id="legs-pain" type="range" min="0" max="10" value="0" style="width:100%; direction:ltr;"></label>' +
-        '<label class="text-sm font-medium block"><input id="legs-watch" type="checkbox"> נרשם גם בשעון (כדי שלא ייספר כקרוספיט)</label>' +
+        '<label class="text-sm font-medium block"><input id="legs-watch" type="checkbox"' + (watchDate ? ' checked' : '') + '> נרשם גם בשעון (כדי שלא ייספר כקרוספיט)</label>' +
         '<label class="text-sm font-bold block">הערה<textarea id="legs-note" class="ds-input px-3 py-2 text-sm" style="width:100%;" rows="2" maxlength="500" placeholder="לא חובה"></textarea></label>' +
         '<p id="legs-msg" class="text-sm font-bold" role="status"></p>' +
         '<button type="submit" id="legs-save" class="ds-btn ds-btn-primary px-4 py-2.5 text-sm font-bold" style="width:100%;">שמור</button>' +
@@ -2419,11 +2437,6 @@
       body: pain + '<p class="text-sm">אימון עצמאי, בלי חדר כושר. צריך מדרגה, כיסא יציב ומשקל אחד (משקולת או תיק גב). לחיצה על תרגיל פותחת הסבר מלא.</p>' + kinds.map(card).join('') + hist };
   }
 
-  function legsFor(pl, kind) {
-    const k = kind === 'quality' ? 'main' : kind === 'easy' ? 'short' : null;
-    if (!k || !pl || !pl.legs || !pl.legs[k]) return null;
-    return { title: 'חיזוק רגליים: ' + LEG_KIND[k].title + ', ' + LEG_KIND[k].min + ' דק׳', sub: k === 'main' ? pl.legs.main : 'בלי משקל', html: legList(pl, k), tip: LEG_KIND[k].tip };
-  }
   function legsText(pl) {
     if (!pl || !pl.legs || IS_VIEWER) return '';
     return [pl.legs.main ? 'אחרי ריצת האיכות: ' + pl.legs.main : '', pl.legs.short ? 'אחרי הריצה הקלה: 12 דק׳' : ''].filter(Boolean).join(' · ');
@@ -2437,7 +2450,7 @@
   }
 
   /* חיבור לגרמין מהאתר: רק לבעל החיבור, לא לצופה ולא במצב הדגמה (גם השרת וגם Supabase בודקים את זה) */
-  let GARMIN_PENDING = null;
+  let GARMIN_PENDING = {};   // האימונים שאפשר לשלוח, לפי מזהה הכרטיס
   const GARMIN_OWNER_UID = '22017c97-0335-4363-baaa-e5602cf48418';
   function canUseGarmin() {
     return !IS_VIEWER && !IS_DEMO && !!(SESSION && SESSION.user && SESSION.user.id === GARMIN_OWNER_UID);
@@ -2490,6 +2503,7 @@
       steps.push(gStep('cooldown', 'time', q.cool || Math.max(300, 600 - recSec)));
       return { name: W + 'Quality ' + (reps > 1 ? reps + 'x' : '') + gAmt(q.rep.c, q.rep.v), steps: steps };
     }
+    if (next.kind === 'opt') return { name: W + 'Easy 25min', steps: [gStep('interval', 'time', 1500, G_EASY_HR)] };
     if (next.kind === 'easy') {
       const m = /(\d+)\s*דק/.exec(pl.easy || ''), st = /(\d+)\s*סטריידים/.exec(pl.easy || '');
       if (!m) return null;
@@ -2523,13 +2537,11 @@
     }
     return null;
   }
-  function garminDefaultDate(next) {
-    const pl = PLAN[next.week], start = new Date(pl.start + 'T00:00:00');
-    const sun = new Date(start.getTime() - start.getDay() * DAY_MS);
-    let d = new Date(sun.getTime() + ({ quality: 1, easy: 3, long: 5 }[next.kind] || 0) * DAY_MS);
-    if (d < start) d = start;
-    const t = todayStart();
-    return d < t ? t : d;
+  const PLAN_DOW = { quality: 1, easy: 3, long: 5, opt: 6 };
+  function plannedDate(wi, dow) {      // היום המתוכנן בשבוע wi (0 = ראשון)
+    const start = new Date(PLAN[wi].start + 'T00:00:00');
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() - start.getDay() + dow);
+    return d < start ? start : d;
   }
   function gStepHtml(x) {
     if (x.repeat) return '<li><b>' + x.repeat + ' פעמים:</b><ul class="pr-4 space-y-0.5">' + x.steps.map(gStepHtml).join('') + '</ul></li>';
@@ -2540,20 +2552,26 @@
     return '<li>' + (L[x.t] || x.t) + ' · <span class="font-mono-num">' + amt + '</span>' + tg + '</li>';
   }
 
-  function getNextWorkout(currentWeekIdx, completions) {
-    const plan = PLAN[currentWeekIdx];
-    if (!plan) return null;
-    // איכות שהוחמצה מוצעת עד רביעי (מבחן עד חמישי), כדי לא להצמיד אותה לריצה הארוכה; בשבוע המירוץ עד שלישי
-    const dow = getWeekOf(todayStart()) === currentWeekIdx ? todayStart().getDay() : 0;
-    const qLast = currentWeekIdx === PLAN.length - 1 ? 2 : plan.qd && plan.qd.test ? 4 : 3;
-    if (!completions.quality && plan.qual && dow <= qLast) return { kind:'quality', type:'ריצת איכות', desc: plan.qual, week: currentWeekIdx };
-    // לפי סדר הימים: קלה (רביעי) ואז ארוכה (שישי). משישי והלאה ארוכה שעוד לא בוצעה קודמת לקלה שהוחמצה.
-    const longDue = !completions.long && todayStart().getDay() >= 5;
-    if (!completions.easy && !longDue) return { kind:'easy', type:'ריצה קלה', desc: plan.easy, week: currentWeekIdx };
-    if (!completions.long) return { kind:'long', type:'ריצה ארוכה', desc: plan.long, week: currentWeekIdx };
-    const nextPlan = PLAN[currentWeekIdx + 1];
-    if (nextPlan) return { kind: nextPlan.qual ? 'quality' : 'easy', type:'ריצת איכות', desc: nextPlan.qual || nextPlan.easy, week: currentWeekIdx + 1 };
-    return null;
+  /* כל אימוני השבוע שעוד לא בוצעו: קודם מה שמהיום והלאה לפי הימים, אחר כך מה שהיום שלו עבר, ובסוף הרשות.
+     כשלא נשאר אימון חובה, נוסף האימון הראשון של השבוע הבא. */
+  function weekTodo(wi, comp) {
+    const pl = PLAN[wi];
+    if (!pl) return [];
+    const today = todayStart(), out = [];
+    const run = (w, kind, type, desc, opt) => ({ week: w, kind: kind, type: type, desc: desc, opt: !!opt, run: true, date: plannedDate(w, PLAN_DOW[kind]) });
+    if (pl.qual && !comp.quality) out.push(run(wi, 'quality', 'ריצת איכות', pl.qual));
+    if (!comp.easy) out.push(run(wi, 'easy', 'ריצה קלה', pl.easy));
+    if (!comp.long) out.push(run(wi, 'long', 'ריצה ארוכה', pl.long));
+    if (pl.opt && !comp.extra) out.push(run(wi, 'opt', 'ריצה קלה', '20–25 דק׳', true));
+    if (pl.legs && !IS_VIEWER) ['main', 'short'].forEach(k => {
+      if (pl.legs[k] && !legDone(wi, k)) out.push({ week: wi, kind: 'legs', leg: k, type: 'חיזוק רגליים', desc: LEG_KIND[k].title + ', ' + LEG_KIND[k].min + ' דק׳', date: plannedDate(wi, LEG_KIND[k].dow) });
+    });
+    if (comp.cf < Math.max(pl.cf, pl.cfMax || 0)) out.push({ week: wi, kind: 'cf', type: 'קרוספיט', desc: 'פלג גוף עליון', opt: comp.cf >= pl.cf, date: null });
+    const rank = x => x.opt ? 3 : !x.date ? 1 : x.date < today ? 2 : 0;
+    out.sort((a, b) => rank(a) - rank(b) || (a.date || 0) - (b.date || 0) || (b.run ? 1 : 0) - (a.run ? 1 : 0));
+    const nw = PLAN[wi + 1];
+    if (nw && !out.some(x => !x.opt)) out.push(nw.qual ? run(nw.week, 'quality', 'ריצת איכות', nw.qual) : run(nw.week, 'easy', 'ריצה קלה', nw.easy));
+    return out;
   }
 
   /* ========================================================================
@@ -2854,22 +2872,7 @@
         .map(k => ({ k: k, d: kindDate(k) < wkStart ? wkStart : kindDate(k) }))
         .sort((x, y) => x.d - y.d);
       const kName = k => k === 'quality' ? (pl.qd && pl.qd.test ? 'מבחן' : 'ריצת איכות') : KIND_LABEL[k];
-      const kDesc = k => k === 'quality' ? pl.qual : k === 'easy' ? pl.easy : pl.long;
-      left.forEach(x => {
-        const dd = dayDiff(x.d, today);
-        const when = dd < 0 ? 'תוכנן ליום ' + HE_DAYS[x.d.getDay()] + ' ' + fmtDM(x.d) + ', עוד לא בוצע — ' + (today.getDay() === 6 ? 'אפשר עוד היום' : 'אפשר עד שבת')
-          : dd === 0 ? 'מתוכנן להיום' : dd === 1 ? 'מחר, יום ' + HE_DAYS[x.d.getDay()] + ' ' + fmtDM(x.d)
-          : 'יום ' + HE_DAYS[x.d.getDay()] + ' ' + fmtDM(x.d);
-        const isT = x.k === 'quality' && pl.qd && pl.qd.test;
-        m.push(li(x.k === 'quality' ? '🎯' : x.k === 'long' ? '🏃' : '👟', '<b>' + (isT ? pl.qual : kName(x.k)) + '</b>' + (isT ? '' : ' — ' + kDesc(x.k)) + ' · ' + when));
-      });
       const cfLeft = Math.max(0, pl.cf - completions.cf);
-      if (cfLeft) m.push(li('🏋️', 'קרוספיט: ' + completions.cf + ' מתוך ' + ltr(cfTarget(pl)) + ' בוצעו.'));
-      if (pl.legs && legCanLog()) {
-        const lk = ['main', 'short'].filter(k => pl.legs[k] && !legDone(curWi, k));
-        if (lk.length) m.push(li('🦵', 'חיזוק רגליים: ' + lk.map(k => LEG_KIND[k].title + ' (' + LEG_KIND[k].when + ')').join(' · ')));
-      }
-      if (pl.opt) m.push(li('➕', 'רשות: ריצה רביעית קלה של 20–25 דק׳ בשבת, רק אם דופק המנוחה עד 56 ואין כאב.'));
       if (!left.length && !cfLeft) m.push(li('🎉', 'כל אימוני השבוע בוצעו. שאר הימים: מנוחה או ריצה קלה קצרה בלבד.'));
       if (left.length && left[0].k === 'quality') m.push(li('💡', 'לפני ' + kName('quality') + ': חימום מלא של 15 דקות, שתייה של 500 מ״ל לפחות.'));
       if (left.some(x => x.k === 'long')) m.push(li('💡', 'בארוכה: דופק מתחת ל-145 וקצב קל.'));
@@ -2922,7 +2925,7 @@
       '</div>';
     return {
       today: col('היום', 'יום ' + HE_DAYS[today.getDay()] + ' ' + fmtDM(today), t),
-      left: col('נשאר השבוע', 'עד ' + fmtDM(wkEnd), m),
+      left: m.length ? col('דגשים לשבוע', 'עד ' + fmtDM(wkEnd), m) : '',
       plan: col('לתוכנית בכלל', pl ? 'שבוע ' + pl.week : 'סיכום', g)
     };
   }
@@ -3698,12 +3701,41 @@
     '</div>';
   }
 
+  /* „מה זה היה?” — סימון אימון כוח שזוהה בשעון */
+  function strengthButtons(r) {
+    const d = ilDateKey(r.ts), wi = getWeekOf(ilDay(r.ts)), idx = DETAIL_ROWS.indexOf(r);
+    const kind = wi >= 0 && legDone(wi, 'main') ? 'short' : 'main';
+    return '<div class="flex flex-wrap gap-2">' +
+      '<button type="button" class="ds-btn px-4 text-sm" data-act="strength:cf:' + idx + '">💪 קרוספיט</button>' +
+      '<button type="button" class="ds-btn ds-btn-secondary px-4 text-sm" data-act="legsform:' + kind + ':' + d + '">🦵 חיזוק רגליים</button></div>' +
+      '<p class="strength-msg text-sm" role="status"></p>';
+  }
+  function strengthDetail(r) {
+    if (r.type !== 'crossfit' || !legCanLog()) return '';
+    const k = strengthKinds(DETAIL_ROWS).get(r);
+    const body = k === 'crossfit' ? '<p class="text-sm">✅ סימנת: קרוספיט.</p><button type="button" class="ds-btn ds-btn-secondary px-4 text-sm" data-act="strength:undo:' + DETAIL_ROWS.indexOf(r) + '">בטל סימון</button><p class="strength-msg text-sm" role="status"></p>'
+      : k === 'legs' ? '<p class="text-sm">✅ סימנת: חיזוק רגליים. לשינוי, מחק את הרישום בסקשן „חיזוק רגליים”.</p>' : strengthButtons(r);
+    return '<div class="ds-subbox p-4 space-y-2"><p class="text-sm font-extrabold">מה זה היה?</p>' + body + '</div>';
+  }
+  async function setStrengthLabel(idx, op) {
+    const r = DETAIL_ROWS[idx];
+    if (!r || r.type !== 'crossfit' || !legCanLog()) return;
+    const say = t => document.querySelectorAll('.strength-msg').forEach(x => { x.textContent = t; });
+    say('שומר…');
+    const q = sb.from('strength_labels');
+    const { error } = op === 'cf' ? await q.insert({ user_id: DATA_UID, workout_ts: r.ts, label: 'crossfit' })
+                                  : await q.delete().eq('user_id', DATA_UID).eq('workout_ts', r.ts);
+    if (error && error.code !== '23505') { say('השמירה נכשלה, נסה שוב.'); console.warn('strength_labels', error.message); return; }
+    STRENGTH_LABELS = await fetchStrengthLabels();
+    closeDetail(); rerender();
+  }
+
   function showRowDetail(idx) {
     const r = DETAIL_ROWS[idx];
     if (!r) return;
     const wi = getWeekOf(ilDay(r.ts));
     openDetail('פירוט פעילות — ' + esc(shortDate(r.ts)),
-      rowCard(r) +
+      rowCard(r) + strengthDetail(r) +
       (wi >= 0 ? '<div>' + backToWeekBtn(wi) + '</div>'
                : '<p class="text-xs" style="color: var(--muted);">הפעילות מתאריך שלפני תחילת התוכנית, ולכן אינה נספרת באף שבוע.</p>'));
   }
@@ -4052,7 +4084,8 @@
     else if (p[0] === 'qrun') selectQualityRun(+p[1]);
     else if (p[0] === 'kpi') showKpiDetail(p[1], p[2]);
     else if (p[0] === 'ex') showExercise(p[1]);
-    else if (p[0] === 'legsform') showLegsForm(p[1]);
+    else if (p[0] === 'legsform') showLegsForm(p[1], p[2]);
+    else if (p[0] === 'strength') setStrengthLabel(+p[2], p[1]);
     else if (p[0] === 'legslog') showLegsSession(p[1]);
   }
   document.addEventListener('click', e => {
@@ -4140,85 +4173,78 @@
       '</div>';
 
     // ── next workout
-    const next = getNextWorkout(curWi, completions);
-    const nextPlan = next ? PLAN[next.week] : null;
-    const GW = next ? garminWorkoutFor(next) : null;
-    GARMIN_PENDING = GW;
-    const nextTest = next && /מבחן/.test(next.desc);
-    const nextRace = next && /המירוץ/.test(next.desc);
-    const nextTitle = next ? (nextTest || nextRace ? next.desc : next.type) : '';
-    const nextDay = next ? garminDefaultDate(next) : null;
-    const nextWhen = !next ? '' : 'יום ' + HE_DAYS[nextDay.getDay()] + ' ' + fmtDM(nextDay) +
-      (dayDiff(nextDay, todayStart()) === 0 ? ' · היום' : dayDiff(nextDay, todayStart()) === 1 ? ' · מחר' : '');
-    const nextNote = next && nextPlan.notes && nextPlan.notes[next.kind];
-    const nextLegs = next ? legsFor(nextPlan, next.kind) : null;
-    // מה בא אחרי האימון הבא, באותו שבוע (או האיכות של השבוע שאחריו)
-    const afterTxt = (() => {
-      if (!next) return '';
-      const order = ['quality', 'easy', 'long'], comp = next.week === curWi ? completions : {};
-      const k = order.slice(order.indexOf(next.kind) + 1).find(x => !comp[x]);
-      const f = new Date(nextPlan.start + 'T00:00:00');
-      if (k) {
-        const d = new Date(f.getTime() + ({ quality: 1, easy: 3, long: 5 }[k] - f.getDay()) * DAY_MS);
-        if (d > nextDay) return (/מבחן|המירוץ/.test(nextPlan[k]) ? '' : KIND_LABEL[k] + ' · ') + (k === 'quality' ? nextPlan.qual : nextPlan[k]) + ' · יום ' + HE_DAYS[d.getDay()] + ' ' + fmtDM(d);
-      }
-      const nw = PLAN[next.week + 1];
-      if (!nw || !nw.qual) return '';
-      const d2 = new Date(new Date(nw.start + 'T00:00:00').getTime() + DAY_MS);
-      return (nw.qd && nw.qd.test ? '' : 'ריצת איכות · ') + nw.qual + ' · יום ' + HE_DAYS[d2.getDay()] + ' ' + fmtDM(d2);
-    })();
-    const ins = buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows));
-    // חיזוק רגליים: של האימון הבא, ושל היום / באיחור אם עוד לא סומן
-    const legKinds = IS_VIEWER || !curPlan || !curPlan.legs ? [] : ['main', 'short'].filter(k => curPlan.legs[k] &&
-      ((next && next.week === curWi && next.kind === (k === 'main' ? 'quality' : 'easy')) || (todayStart().getDay() >= LEG_KIND[k].dow && !legDone(curWi, k))));
-    const legRows = legKinds.map(k => {
-      const done = legDone(curWi, k);
-      return '<div class="ds-subbox p-3 flex items-center justify-between gap-3">' +
-        '<div><p class="text-sm font-extrabold">🦵 ' + LEG_KIND[k].title + ', ' + LEG_KIND[k].min + ' דק׳</p>' +
-        '<p class="text-xs" style="color: var(--muted);">' + LEG_KIND[k].when + '</p></div>' +
-        (done ? '<span class="ds-chip ds-chip-success text-xs">✅ בוצע</span>'
-          : legCanLog() ? '<button type="button" class="ds-btn ds-btn-secondary px-4 text-sm shrink-0" data-act="legsform:' + k + '">סמן בוצע</button>' : '') +
+    const todo = weekTodo(curWi, completions);
+    const today0 = todayStart(), lateDow = today0.getDay();
+    const ranToday = curRows.some(r => r.type !== 'crossfit' && r.distance_km && ilDay(r.ts).getTime() === today0.getTime());
+    GARMIN_PENDING = {};
+    const todoCard = (x, i) => {
+      const pl = PLAN[x.week], id = x.week + '-' + x.kind + (x.leg ? '-' + x.leg : ''), nextWk = x.week !== curWi;
+      const race = x.run && /המירוץ/.test(x.desc), test = x.run && /מבחן/.test(x.desc);
+      const dd = x.date ? dayDiff(x.date, today0) : null, past = dd !== null && dd < 0;
+      const day = x.date ? 'יום ' + HE_DAYS[x.date.getDay()] + ' ' + fmtDM(x.date) : 'בלי יום קבוע';
+      const chip = nextWk ? '<span class="ds-chip text-xs">השבוע הבא</span>' : x.opt ? '<span class="ds-chip text-xs">רשות</span>' :
+        past ? '<span class="ds-chip ds-chip-warn text-xs">היום עבר</span>' : dd === 0 ? '<span class="ds-chip ds-chip-accent text-xs">היום</span>' : dd === 1 ? '<span class="ds-chip text-xs">מחר</span>' : '';
+      const notes = [];
+      if (x.run && pl.notes && pl.notes[x.kind]) notes.push(pl.notes[x.kind]);
+      if (x.kind === 'opt') notes.push('רק אם דופק המנוחה עד 56 ואין כאב.');
+      // איכות שנדחתה: לא להצמיד לריצה הארוכה או למירוץ
+      if (x.kind === 'quality' && !nextWk && curWi === PLAN.length - 1 && lateDow > 2) notes.push('קרוב מדי למירוץ. עדיף לוותר.');
+      else if (x.kind === 'quality' && !nextWk && !completions.long && lateDow > (test ? 4 : 3)) notes.push('קרוב לריצה הארוכה. עדיף לוותר על האיכות, ולא לרוץ את שתיהן יום אחרי יום.');
+      const gw = x.run && !race && canUseGarmin() ? garminWorkoutFor(x) : null;
+      const moveOn = ranToday && dd !== null && dd <= 0 && lateDow < 6;   // כבר רצו היום: ברירת המחדל לשליחה היא מחר
+      let sendDate = x.date && x.date > today0 ? x.date : today0;
+      if (moveOn) sendDate = new Date(today0.getFullYear(), today0.getMonth(), today0.getDate() + 1);
+      if (gw) GARMIN_PENDING[id] = gw;
+      const send = !gw ? '' :
+        '<div class="space-y-2" data-garmin="' + id + '">' +
+          '<button type="button" class="g-open ds-btn w-full px-4 text-base" aria-expanded="false" aria-controls="g-box-' + id + '">⌚ שלח לשעון</button>' +
+          '<div id="g-box-' + id + '" class="g-box ds-card p-3 space-y-2 text-sm" style="display:none;">' +
+            '<p class="font-bold">כך האימון ייבנה בגרמין:</p>' +
+            '<label class="flex flex-wrap items-center gap-2">שם בשעון:' +
+              '<input type="text" class="g-name ds-input px-2 py-1 text-sm" style="direction:ltr; width:14rem; max-width:100%;" maxlength="40" value="' + esc(gw.name) + '"></label>' +
+            '<ul class="space-y-0.5">' + gw.steps.map(gStepHtml).join('') + '</ul>' +
+            '<label class="flex flex-wrap items-center gap-2">תאריך:' +
+              '<input type="date" class="g-date ds-input px-2 py-1 text-sm font-mono-num" style="width:auto;" value="' + sendDate.toLocaleDateString('en-CA') + '" min="' + today0.toLocaleDateString('en-CA') + '"></label>' +
+            (moveOn ? '<p class="text-xs" style="color: var(--muted);">כבר רצת היום, לכן התאריך הוא מחר. אפשר לשנות.</p>' : '') +
+            '<div class="flex flex-wrap gap-2 pt-1">' +
+              '<button type="button" class="g-send ds-btn px-4 text-sm">אשר ושלח</button>' +
+              '<button type="button" class="g-cancel ds-btn ds-btn-secondary px-4 text-sm">ביטול</button></div>' +
+          '</div>' +
+          '<div class="g-msg text-sm" role="status" style="color: var(--muted);"></div>' +
         '</div>';
-    }).join('');
+      const km = x.kind === 'long' && !test && !race && /(\d+) ק[״"]מ/.exec(x.desc);
+      const inner = x.kind === 'legs' ? '<p class="text-sm">' + LEG_KIND[x.leg].when + (x.leg === 'main' ? ' · ' + pl.legs.main : '') + '</p>' + legList(pl, x.leg) + '<p class="text-xs" style="color: var(--muted);">' + LEG_KIND[x.leg].tip + '</p>'
+        : x.kind === 'cf' ? ''
+        : (km ? '<p class="text-sm font-bold">סה״כ ' + km[1] + ' ק״מ, כולל חימום ושחרור</p>' : '') +
+          '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 next-flow">' + (x.kind === 'opt' ? buildWorkoutFlow('25 דק׳', 'ריצה קלה') : buildWorkoutFlow(x.desc, x.type)) + '</div>' +
+          (x.kind === 'quality' ? '<p class="text-sm">💡 חימום מלא של 15 דקות לפני, ושתייה של 500 מ״ל לפחות.</p>' : '');
+      const key = 'todo-' + id;
+      if (i === 0 && !TODO_INIT) { TODO_INIT = true; if (x.kind !== 'legs') OPEN_SECS.add(key); }
+      return '<article class="ds-subbox p-4 space-y-3" data-todo="' + id + '">' +
+        '<div class="flex items-start justify-between gap-2"><div class="min-w-0">' +
+          '<h3 class="text-base font-extrabold">' + ({ quality: '⚡', easy: '🏃', long: '🏃‍♂️', opt: '➕', legs: '🦵', cf: '💪' }[x.kind]) + ' ' + (test || race ? x.desc : x.type + ' · ' + x.desc) + '</h3>' +
+          '<p class="text-sm" style="color: var(--muted);">' + (past ? 'תוכנן ל' : '') + day + (x.kind === 'cf' ? ' · ' + completions.cf + ' בוצעו, היעד ' + ltr(cfTarget(pl)) : '') + '</p></div>' +
+          '<span class="shrink-0">' + chip + '</span></div>' +
+        notes.map(n => '<p class="text-sm font-medium">📌 ' + n + '</p>').join('') +
+        send +
+        (x.kind === 'legs' && legCanLog() ? '<button type="button" class="ds-btn ds-btn-secondary w-full px-4 text-sm" data-act="legsform:' + x.leg + '">✓ סמן בוצע</button>' : '') +
+        (inner ? '<details class="more" data-sec="' + key + '"' + (OPEN_SECS.has(key) ? ' open' : '') + '><summary>' + (x.kind === 'legs' ? 'התרגילים' : 'מבנה האימון') + '</summary><div class="space-y-3 pt-1">' + inner + '</div></details>' : '') +
+        '</article>';
+    };
+    // אימוני כוח מהשעון בשבוע האחרון שעוד לא סומנו (הסימון קיים מ-27.12.2026, תחילת חיזוק הרגליים)
+    const sKinds = legCanLog() ? strengthKinds(rows) : new Map();
+    const askCards = rows.filter(r => r.type === 'crossfit' && sKinds.get(r) === null && ilDateKey(r.ts) >= '2026-12-27' && dayDiff(today0, ilDay(r.ts)) <= 7)
+      .map(r => { const d = ilDay(r.ts); return '<div class="ds-subbox p-4 space-y-2" data-ask="1"><p class="text-sm font-extrabold">זוהה אימון כוח ביום ' + HE_DAYS[d.getDay()] + ' ' + fmtDM(d) + '. מה זה היה?</p>' + strengthButtons(r) + '</div>'; }).join('');
+    const mustLeft = todo.filter(x => !x.opt && x.week === curWi).length;
+    const ins = buildInsights(rows, byWeek, curWi, completions, s, rhrDailyPoints(rows));
     const nextBody =
-      (next ?
-        (nextNote ? '<div class="ds-subbox p-3 text-sm font-medium flex items-start gap-2"><span>📌</span><span>' + nextNote + '</span></div>' : '') +
-        (next.type === 'ריצה ארוכה' && !nextTest && !nextRace && /(\d+) ק[״"]מ/.test(next.desc) ?
-          '<p class="text-sm font-bold">סה״כ ' + next.desc.match(/(\d+) ק[״"]מ/)[1] + ' ק״מ, כולל חימום ושחרור</p>' : '') +
-        '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 next-flow">' + buildWorkoutFlow(next.desc, next.type) + '</div>' +
-        (canUseGarmin() && GW ?
-          '<div class="space-y-2">' +
-            '<button type="button" id="garmin-open-btn" class="ds-btn w-full px-4 text-base" aria-expanded="false" aria-controls="garmin-preview">⌚ שלח לשעון</button>' +
-            '<div id="garmin-preview" class="ds-subbox p-3 space-y-2 text-sm" style="display:none;">' +
-              '<p class="font-bold">כך האימון ייבנה בגרמין:</p>' +
-              '<div class="flex flex-wrap items-center gap-2">' +
-                '<label for="garmin-name">שם בשעון:</label>' +
-                '<input id="garmin-name" type="text" class="ds-input px-2 py-1 text-sm" style="direction:ltr; width:14rem; max-width:100%;" maxlength="40" value="' + GW.name.replace(/"/g, '&quot;') + '">' +
-              '</div>' +
-              '<ul class="space-y-0.5">' + GW.steps.map(gStepHtml).join('') + '</ul>' +
-              '<div class="flex flex-wrap items-center gap-2 pt-1">' +
-                '<label for="garmin-date">תאריך:</label>' +
-                '<input id="garmin-date" type="date" class="ds-input px-2 py-1 text-sm font-mono-num" style="width:auto;" value="' + garminDefaultDate(next).toLocaleDateString('en-CA') + '" min="' + todayStart().toLocaleDateString('en-CA') + '">' +
-                '<button type="button" id="garmin-send-btn" class="ds-btn px-4 text-sm">אשר ושלח</button>' +
-                '<button type="button" id="garmin-cancel-btn" class="ds-btn ds-btn-secondary px-4 text-sm">ביטול</button>' +
-              '</div>' +
-            '</div>' +
-            '<div id="garmin-msg" class="text-sm" style="color: var(--muted);"></div>' +
-          '</div>' : '')
-        : '<p class="text-sm">אין אימון ממתין.</p>') +
-      legRows +
+      askCards +
+      (mustLeft ? '' : '<p class="text-sm font-bold">🎉 כל אימוני החובה של השבוע בוצעו.</p>') +
+      todo.map(todoCard).join('') +
       '<details class="more" id="next-more" data-sec="next-more"' + (OPEN_SECS.has('next-more') ? ' open' : '') + '>' +
         '<summary>עוד פרטים</summary>' +
         '<div class="space-y-3 pt-2">' +
-          (next && next.type === 'ריצת איכות' ?
-            '<div class="ds-subbox p-3 text-sm font-medium flex items-start gap-2" style="background: var(--warn-soft); color: var(--warn-fg);"><span>💡</span><span>חימום מלא של 15 דקות לפני האינטרוולים, ושתייה של 500 מ״ל לפחות.</span></div>' : '') +
-          (nextLegs && !IS_VIEWER ?
-            '<div class="ds-subbox p-4 space-y-2 text-sm"><p class="font-extrabold">🦵 ' + nextLegs.title + ' <span class="font-medium" style="color: var(--muted);">· ' + nextLegs.sub + '</span></p>' +
-              nextLegs.html + '<p class="text-xs" style="color: var(--muted);">' + nextLegs.tip + '</p></div>' : '') +
-          (afterTxt ? '<p class="text-sm font-medium" style="color: var(--muted);">ואחריו: ' + afterTxt + '</p>' : '') +
-          (next ? '<div class="flex flex-wrap gap-2">' +
-            '<button type="button" class="ds-chip text-xs"' + actAttr('kind:' + next.week + ':' + next.kind) + '>📋 מתוכנן ובוצע</button>' +
-            '<button type="button" class="ds-chip text-xs"' + actAttr('week:' + next.week) + '>שבוע ' + next.week + ' המלא</button></div>' : '') +
+          '<button type="button" class="ds-chip text-xs"' + actAttr('week:' + curWi) + '>שבוע ' + curWi + ' המלא</button>' +
           ins.today + ins.left +
         '</div>' +
       '</details>';
@@ -4443,9 +4469,8 @@
       heroCard +
 
       '<section class="ds-card p-4 space-y-3" id="sec-next">' +
-        '<div class="flex items-center justify-between gap-2"><h2 class="text-lg font-black">האימון הבא</h2>' +
-          '<span class="text-sm" style="color: var(--muted);">' + nextWhen + '</span></div>' +
-        (next ? '<p class="text-xl font-black">' + nextTitle + (nextTest || nextRace ? '' : ' · ' + next.desc) + '</p>' : '') +
+        '<div class="flex items-center justify-between gap-2"><h2 class="text-lg font-black">האימונים שנשארו השבוע</h2>' +
+          (mustLeft ? '<span class="ds-chip text-xs shrink-0">נשארו ' + mustLeft + '</span>' : '') + '</div>' +
         nextBody +
       '</section>' +
 
@@ -4475,17 +4500,16 @@
       main.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== TYPE_TAB; });
       redrawCharts();
     }));
-    const gOpen = document.getElementById('garmin-open-btn');
-    if (gOpen) {
-      const box = document.getElementById('garmin-preview'), msg = document.getElementById('garmin-msg');
+    main.querySelectorAll('[data-garmin]').forEach(card => {
+      const el = c => card.querySelector(c), gOpen = el('.g-open'), box = el('.g-box'), msg = el('.g-msg'), workout = GARMIN_PENDING[card.dataset.garmin];
       const toggle = open => { box.style.display = open ? '' : 'none'; gOpen.setAttribute('aria-expanded', open); };
       gOpen.addEventListener('click', () => { msg.textContent = ''; toggle(box.style.display === 'none'); });
-      document.getElementById('garmin-cancel-btn').addEventListener('click', () => toggle(false));
-      const send = document.getElementById('garmin-send-btn');
+      el('.g-cancel').addEventListener('click', () => toggle(false));
+      const send = el('.g-send');
       send.addEventListener('click', async () => {
-        if (!canUseGarmin() || !GARMIN_PENDING) return;
-        const date = document.getElementById('garmin-date').value;
-        const name = (document.getElementById('garmin-name').value || '').trim();
+        if (!canUseGarmin() || !workout) return;
+        const date = el('.g-date').value;
+        const name = (el('.g-name').value || '').trim();
         if (name.length < 2 || name.length > 40) { msg.textContent = 'השם צריך להיות בין 2 ל-40 תווים.'; return; }
         if (!date) { msg.textContent = 'בחר תאריך.'; return; }
         send.disabled = true; gOpen.disabled = true; msg.textContent = 'שולח לגרמין…';
@@ -4495,7 +4519,7 @@
           if (!tok) { msg.textContent = 'צריך להתחבר מחדש לאתר.'; return; }
           const res = await fetch('/api/garmin', { method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-            body: JSON.stringify({ action: 'create', name: name, date: date, steps: GARMIN_PENDING.steps }) });
+            body: JSON.stringify({ action: 'create', name: name, date: date, steps: workout.steps }) });
           let out = {};
           try { out = await res.json(); } catch (e) {}
           if (!out.ok) {
@@ -4516,7 +4540,7 @@
           msg.textContent = '❌ לא הצלחתי לפנות לשרת.'; console.warn('garmin', e);
         } finally { send.disabled = false; gOpen.disabled = false; }
       });
-    }
+    });
     const testSave = document.getElementById('test-save-btn');
     if (testSave) testSave.addEventListener('click', async () => {
       if (IS_VIEWER || IS_DEMO) return;
@@ -4990,6 +5014,7 @@
       LAPS = IS_DEMO ? [] : await fetchLaps();
       TESTS = IS_DEMO ? [] : await fetchTests();
       LEGS_LOG = IS_DEMO ? [] : await fetchLegs();
+      STRENGTH_LABELS = IS_DEMO ? [] : await fetchStrengthLabels();
       // ניתוח איכות רק לימים שיש בהם ריצה שסווגה running_quality (הקפות של ריצה קלה/ארוכה לא נכנסות)
       const qualityDays = new Set(rows.filter(r => r.type === 'running_quality').map(r => ilDateKey(r.ts)));
       QRUNS = buildQualityRuns(LAPS.filter(l => qualityDays.has(ilDateKey(l.workout_ts)))); Q_SEL = QRUNS.length - 1;
