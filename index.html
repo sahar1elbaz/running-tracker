@@ -2874,7 +2874,7 @@
       const kName = k => k === 'quality' ? (pl.qd && pl.qd.test ? 'מבחן' : 'ריצת איכות') : KIND_LABEL[k];
       const cfLeft = Math.max(0, pl.cf - completions.cf);
       if (!left.length && !cfLeft) m.push(li('🎉', 'כל אימוני השבוע בוצעו. שאר הימים: מנוחה או ריצה קלה קצרה בלבד.'));
-      if (left.length && left[0].k === 'quality') m.push(li('💡', 'לפני ' + kName('quality') + ': חימום מלא של 15 דקות, שתייה של 500 מ״ל לפחות.'));
+      if (left.length && left[0].k === 'quality') m.push(li('💡', 'לפני ' + kName('quality') + ': חימום מלא של ' + (shortQuality(pl.qual) ? 10 : 15) + ' דקות, שתייה של 500 מ״ל לפחות.'));
       if (left.some(x => x.k === 'long')) m.push(li('💡', 'בארוכה: דופק מתחת ל-145 וקצב קל.'));
       if (tomPlan && tomPlan.kind === 'cf' && ranKm >= 10) m.push(li('🦵', 'אחרי ' + ranKm.toFixed(0) + ' ק״מ היום: קרוספיט מחר בעצימות נמוכה לרגליים, בלי קפיצות ובלי סקוואט כבד.'));
       if (st && st.level === 'high' && left.some(x => x.k === 'quality' || x.k === 'long'))
@@ -3580,6 +3580,8 @@
   /* ========================================================================
      11. WORKOUT FLOW BUILDER (unchanged parsing)
      ======================================================================== */
+  // איכות של שבוע המירוץ („30 דק׳ קל עם …”): חימום 10 ושחרור 5, כמו ב-GARMIN_Q[15]
+  function shortQuality(desc) { return /דק׳ קל עם/.test(desc || ''); }
   function buildWorkoutFlow(desc, type) {
     if (!desc) return '';
     const seg = (label, val, sub, main) =>
@@ -3631,9 +3633,10 @@
              seg('שחרור', '10 דק׳', 'קל');
     }
     if (kmMatch) {
-      return seg('חימום', '15 דק׳', 'קל') + arrow +
+      const short = shortQuality(desc);
+      return seg('חימום', short ? '10 דק׳' : '15 דק׳', 'קל') + arrow +
              seg('×' + kmMatch[1] + ' חזרות', kmMatch[2] + ' ק״מ', 'קצב ' + pace, true) + arrow +
-             seg('שחרור', '10 דק׳', 'קל');
+             seg('שחרור', short ? '5 דק׳' : '10 דק׳', 'קל');
     }
     return '<div class="ds-subbox p-3 text-sm font-bold flex-1">' + desc + '</div>';
   }
@@ -4216,7 +4219,7 @@
         : (km && /אחרונים/.test(x.desc) ? '<p class="text-sm font-bold">סה״כ ' + km[1] + ' ק״מ</p>' : '') +
           '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 next-flow">' + (x.kind === 'opt' ? buildWorkoutFlow('25 דק׳', 'ריצה קלה') : buildWorkoutFlow(x.desc, x.type)) + '</div>' +
           (km && !/אחרונים/.test(x.desc) ? '<p class="text-sm">💡 להתחיל לאט ב-10 הדקות הראשונות.</p>' : '') +
-          (x.kind === 'quality' ? '<p class="text-sm">💡 חימום מלא של 15 דקות לפני, ושתייה של 500 מ״ל לפחות.</p>' : '');
+          (x.kind === 'quality' ? '<p class="text-sm">💡 חימום מלא של ' + (shortQuality(x.desc) ? 10 : 15) + ' דקות לפני, ושתייה של 500 מ״ל לפחות.</p>' : '');
       const key = 'todo-' + id;
       if (i === 0 && !TODO_INIT) { TODO_INIT = true; if (x.kind !== 'legs') OPEN_SECS.add(key); }
       return '<article class="ds-subbox p-4 space-y-3" data-todo="' + id + '">' +
